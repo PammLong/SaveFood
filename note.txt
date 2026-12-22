@@ -1,0 +1,6 @@
+// server
+npm run dev
+
+// mobile
+npx expo install react-native-web react-dom
+npx expo start --clear

@@ -1,11 +1,13 @@
 import axios, { AxiosError } from 'axios';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const PORT = 4000;
 
 /**
- * Server address. On a real iPhone with Expo Go, the bundler's host
+ * Server address. On a real iPhone/Android with Expo Go, the bundler's host
  * (e.g. "192.168.1.183:8081") is the laptop's LAN IP, so the API is assumed to
  * run on the same machine at port 4000. Set EXPO_PUBLIC_API_URL to override
  * (e.g. a deployed server on Render).
@@ -24,12 +26,22 @@ export const TOKEN_KEY = 'foodsave.token';
 export const api = axios.create({ baseURL: `${SERVER_URL}/api`, timeout: 15000 });
 
 let token: string | null = null;
+
 export async function loadToken() {
-  token = await SecureStore.getItemAsync(TOKEN_KEY);
+  token =
+    Platform.OS === 'web'
+      ? await AsyncStorage.getItem(TOKEN_KEY)
+      : await SecureStore.getItemAsync(TOKEN_KEY);
   return token;
 }
+
 export async function setToken(value: string | null) {
   token = value;
+  if (Platform.OS === 'web') {
+    if (value) await AsyncStorage.setItem(TOKEN_KEY, value);
+    else await AsyncStorage.removeItem(TOKEN_KEY);
+    return;
+  }
   if (value) await SecureStore.setItemAsync(TOKEN_KEY, value);
   else await SecureStore.deleteItemAsync(TOKEN_KEY);
 }

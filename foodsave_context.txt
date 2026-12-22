@@ -1,0 +1,1299 @@
+﻿
+=== TREE ===
+mobile/.claude/settings.json
+mobile/app.json
+mobile/package-lock.json
+mobile/package.json
+mobile/src/api/client.ts
+mobile/src/api/queryClient.ts
+mobile/src/api/types.ts
+mobile/src/app/(auth)/_layout.tsx
+mobile/src/app/(auth)/forgot.tsx
+mobile/src/app/(auth)/interests.tsx
+mobile/src/app/(auth)/location.tsx
+mobile/src/app/(auth)/login.tsx
+mobile/src/app/(auth)/onboarding.tsx
+mobile/src/app/(auth)/otp.tsx
+mobile/src/app/(auth)/register.tsx
+mobile/src/app/(auth)/reset.tsx
+mobile/src/app/(auth)/role.tsx
+mobile/src/app/_layout.tsx
+mobile/src/app/buyer/(tabs)/_layout.tsx
+mobile/src/app/buyer/(tabs)/account.tsx
+mobile/src/app/buyer/(tabs)/home.tsx
+mobile/src/app/buyer/(tabs)/impact.tsx
+mobile/src/app/buyer/(tabs)/map.tsx
+mobile/src/app/buyer/(tabs)/orders.tsx
+mobile/src/app/buyer/_layout.tsx
+mobile/src/app/index.tsx
+mobile/src/app/store/(tabs)/_layout.tsx
+mobile/src/app/store/(tabs)/bags.tsx
+mobile/src/app/store/(tabs)/dashboard.tsx
+mobile/src/app/store/(tabs)/orders.tsx
+mobile/src/app/store/(tabs)/profile.tsx
+mobile/src/app/store/(tabs)/revenue.tsx
+mobile/src/app/store/_layout.tsx
+mobile/src/app/store/onboard/_layout.tsx
+mobile/src/app/store/onboard/register.tsx
+mobile/src/app/volunteer/(tabs)/_layout.tsx
+mobile/src/app/volunteer/(tabs)/history.tsx
+mobile/src/app/volunteer/(tabs)/map.tsx
+mobile/src/app/volunteer/(tabs)/profile.tsx
+mobile/src/app/volunteer/(tabs)/tasks.tsx
+mobile/src/app/volunteer/_layout.tsx
+mobile/src/app/volunteer/onboard.tsx
+mobile/src/components/tabs.tsx
+mobile/src/components/ui.tsx
+mobile/src/context/auth.tsx
+mobile/src/context/cart.tsx
+mobile/src/context/location.tsx
+mobile/src/theme/index.ts
+mobile/src/utils/constants.ts
+mobile/src/utils/flows.ts
+mobile/src/utils/format.ts
+mobile/src/utils/keys.ts
+mobile/tsconfig.json
+server/package-lock.json
+server/package.json
+server/src/db.ts
+server/src/index.ts
+server/src/middleware/auth.ts
+server/src/models/index.ts
+server/src/routes/auth.ts
+server/src/routes/bags.ts
+server/src/routes/campaigns.ts
+server/src/routes/impact.ts
+server/src/routes/orders.ts
+server/src/routes/stores.ts
+server/src/routes/tasks.ts
+server/src/routes/upload.ts
+server/src/routes/users.ts
+server/src/seed.ts
+server/src/utils.ts
+server/tsconfig.json
+
+=== mobile/package.json ===
+{
+  "name": "mobile",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo-google-fonts/be-vietnam-pro": "^0.4.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@tanstack/react-query": "^5.107.2",
+    "axios": "^1.21.1",
+    "expo": "~54.0.0",
+    "expo-camera": "~17.0.10",
+    "expo-clipboard": "~8.0.8",
+    "expo-constants": "~18.0.14",
+    "expo-font": "~14.0.12",
+    "expo-image-picker": "~17.0.11",
+    "expo-linking": "~8.0.12",
+    "expo-location": "~19.0.8",
+    "expo-router": "~6.0.24",
+    "expo-secure-store": "~15.0.8",
+    "expo-splash-screen": "~31.0.13",
+    "expo-status-bar": "~3.0.9",
+    "lucide-react-native": "^1.74.0",
+    "query-string": "^7.1.3",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-maps": "1.20.1",
+    "react-native-qrcode-svg": "^6.3.54",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-screens": "~4.16.0",
+    "react-native-svg": "15.12.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.10",
+    "typescript": "~5.9.2"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit"
+  },
+  "private": true
+}
+
+=== server/package.json ===
+{
+  "name": "foodsave-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "seed": "tsx src/seed.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb-memory-server": "^11.3.0",
+    "mongoose": "^9.12.2",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
+
+=== server/src/index.ts ===
+import 'dotenv/config';
+import express, { NextFunction, Request, Response } from 'express';
+import cors from 'cors';
+import os from 'os';
+import { connectDb } from './db';
+import { HttpError } from './middleware/auth';
+import authRoutes from './routes/auth';
+import userRoutes from './routes/users';
+import storeRoutes from './routes/stores';
+import bagRoutes from './routes/bags';
+import orderRoutes from './routes/orders';
+import impactRoutes from './routes/impact';
+import campaignRoutes from './routes/campaigns';
+import taskRoutes from './routes/tasks';
+import uploadRoutes, { UPLOAD_DIR } from './routes/upload';
+import { seed } from './seed';
+import { Store } from './models';
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
+app.use((req, _res, next) => {
+  console.log(`${new Date().toLocaleTimeString()} ${req.method} ${req.url}`);
+  next();
+});
+
+app.get('/api/health', (_req, res) => res.json({ ok: true, name: 'FoodSave API' }));
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/stores', storeRoutes);
+app.use('/api/bags', bagRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/impact', impactRoutes);
+app.use('/api/campaigns', campaignRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/uploads', express.static(UPLOAD_DIR));
+
+app.use((_req, res) => res.status(404).json({ message: 'KhÃ´ng tÃ¬m tháº¥y API' }));
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
+  if (err?.name === 'CastError') return res.status(400).json({ message: 'MÃ£ khÃ´ng há»£p lá»‡' });
+  if (err?.name === 'ValidationError') return res.status(400).json({ message: err.message });
+  console.error(err);
+  res.status(500).json({ message: 'Lá»—i mÃ¡y chá»§, vui lÃ²ng thá»­ láº¡i' });
+});
+
+const PORT = Number(process.env.PORT ?? 4000);
+
+(async () => {
+  const inMemory = await connectDb();
+  // Seed automatically when the database is empty (always the case in memory mode).
+  if (inMemory || (await Store.estimatedDocumentCount()) === 0) await seed();
+  app.listen(PORT, '0.0.0.0', () => {
+    const ips = Object.values(os.networkInterfaces())
+      .flat()
+      .filter((n) => n && n.family === 'IPv4' && !n.internal)
+      .map((n) => `http://${n!.address}:${PORT}`);
+    console.log(`ðŸš€ FoodSave API Ä‘ang cháº¡y: http://localhost:${PORT}`);
+    console.log(`ðŸ“± Tá»« Ä‘iá»‡n thoáº¡i (cÃ¹ng Wi-Fi): ${ips.join('  Â·  ')}`);
+  });
+})();
+
+=== server/src/seed.ts ===
+import 'dotenv/config';
+import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
+import {
+  User, Store, Bag, Order, Review, Voucher, Notification, Message, Campaign, Donation, VolunteerTask, PointTx, Report, Reward, Withdrawal,
+} from './models';
+import { defaultHours } from './routes/stores';
+import { connectDb, disconnectDb } from './db';
+import { CO2_PER_KG } from './utils';
+
+export const DEMO_PASSWORD = '123456';
+
+const STORES = [
+  { name: 'Tiá»‡m BÃ¡nh SÃ´ng HÃ n', category: 'BÃ¡nh ngá»t', address: '45 Báº¡ch Äáº±ng, Háº£i ChÃ¢u', lat: 16.0718, lng: 108.2245, rating: 4.8 },
+  { name: 'BÃ¡nh MÃ¬ CÃ´ Lan', category: 'BÃ¡nh mÃ¬', address: '12 LÃª Lá»£i, Háº£i ChÃ¢u', lat: 16.0689, lng: 108.2192, rating: 4.6 },
+  { name: 'CÆ¡m NhÃ  Máº¹ Náº¥u', category: 'CÆ¡m', address: '88 Nguyá»…n VÄƒn Linh, Thanh KhÃª', lat: 16.0601, lng: 108.2107, rating: 4.5 },
+  { name: 'GreenMart Háº£i ChÃ¢u', category: 'SiÃªu thá»‹', address: '210 HÃ¹ng VÆ°Æ¡ng, Háº£i ChÃ¢u', lat: 16.0667, lng: 108.2149, rating: 4.4 },
+  { name: 'TrÃ¡i CÃ¢y TÆ°Æ¡i 24h', category: 'TrÃ¡i cÃ¢y', address: '5 Ã”ng Ãch KhiÃªm, Thanh KhÃª', lat: 16.0712, lng: 108.2063, rating: 4.7 },
+  { name: 'The Coffee Corner', category: 'Äá»“ uá»‘ng', address: '30 Tráº§n PhÃº, Háº£i ChÃ¢u', lat: 16.0736, lng: 108.2231, rating: 4.3 },
+  { name: 'Báº¿p Chay An Láº¡c', category: 'CÆ¡m', address: '102 Phan ChÃ¢u Trinh, Háº£i ChÃ¢u', lat: 16.0632, lng: 108.2203, rating: 4.9 },
+  { name: 'Pizza Má»¹ KhÃª', category: 'Äá»“ Äƒn nhanh', address: '15 VÃµ NguyÃªn GiÃ¡p, SÆ¡n TrÃ ', lat: 16.0661, lng: 108.2457, rating: 4.2 },
+];
+
+const BAGS: Record<string, { title: string; price: number; originalPrice: number; qty: number; from: string; to: string; contents: string[] }[]> = {
+  'BÃ¡nh ngá»t': [
+    { title: 'TÃºi báº¥t ngá» bÃ¡nh ngá»t', price: 45000, originalPrice: 120000, qty: 3, from: '19:00', to: '21:00', contents: ['BÃ¡nh kem miáº¿ng', 'Croissant', 'BÃ¡nh su kem'] },
+    { title: 'Combo bÃ¡nh mÃ¬ hoa cÃºc', price: 35000, originalPrice: 90000, qty: 2, from: '20:00', to: '21:30', contents: ['BÃ¡nh mÃ¬ hoa cÃºc', 'BÃ¡nh bÃ´ng lan'] },
+  ],
+  'BÃ¡nh mÃ¬': [
+    { title: 'Combo bÃ¡nh mÃ¬ cuá»‘i ngÃ y', price: 25000, originalPrice: 70000, qty: 5, from: '18:30', to: '20:00', contents: ['3 á»• bÃ¡nh mÃ¬ thá»‹t', 'BÃ¡nh mÃ¬ que'] },
+  ],
+  CÆ¡m: [
+    { title: 'TÃºi cÆ¡m pháº§n tá»‘i', price: 30000, originalPrice: 80000, qty: 4, from: '19:30', to: '20:30', contents: ['2 há»™p cÆ¡m', 'Canh', 'Rau xÃ o'] },
+    { title: 'Há»™p cÆ¡m gÃ  sá»‘t', price: 28000, originalPrice: 65000, qty: 2, from: '13:30', to: '14:30', contents: ['CÆ¡m gÃ  sá»‘t', 'Salad'] },
+  ],
+  'SiÃªu thá»‹': [
+    { title: 'TÃºi rau cá»§ báº¥t ngá»', price: 40000, originalPrice: 110000, qty: 6, from: '20:00', to: '22:00', contents: ['Rau Äƒn lÃ¡', 'Cá»§ quáº£', 'Náº¥m'] },
+    { title: 'TÃºi sá»¯a & bÃ¡nh', price: 50000, originalPrice: 130000, qty: 3, from: '20:00', to: '22:00', contents: ['Sá»¯a chua', 'BÃ¡nh quy', 'Sá»¯a tÆ°Æ¡i'] },
+  ],
+  'TrÃ¡i cÃ¢y': [{ title: 'TÃºi trÃ¡i cÃ¢y chÃ­n', price: 35000, originalPrice: 95000, qty: 4, from: '17:00', to: '19:00', contents: ['XoÃ i', 'Chuá»‘i', 'Thanh long'] }],
+  'Äá»“ uá»‘ng': [{ title: 'Combo cÃ  phÃª + bÃ¡nh', price: 30000, originalPrice: 85000, qty: 3, from: '21:00', to: '22:00', contents: ['2 ly cÃ  phÃª', 'BÃ¡nh croissant'] }],
+  'Äá»“ Äƒn nhanh': [{ title: 'Pizza cuá»‘i ngÃ y', price: 55000, originalPrice: 160000, qty: 2, from: '21:30', to: '22:30', contents: ['Pizza size M', 'Khoai tÃ¢y chiÃªn'] }],
+};
+
+export async function seed() {
+  await Promise.all(
+    [User, Store, Bag, Order, Review, Voucher, Notification, Message, Campaign, Donation, VolunteerTask, PointTx, Report, Reward, Withdrawal].map((m: any) => m.deleteMany({})),
+  );
+  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const daNang = { label: 'NhÃ ', detail: 'Háº£i ChÃ¢u, ÄÃ  Náºµng', lat: 16.0678, lng: 108.2208, isDefault: true };
+
+  const buyer = await User.create({
+    name: 'Phi HÃ¹ng', email: 'buyer@foodsave.vn', passwordHash: hash, role: 'buyer', phone: '0905123456',
+    addresses: [daNang, { label: 'TrÆ°á»ng há»c', detail: '470 Tráº§n Äáº¡i NghÄ©a, NgÅ© HÃ nh SÆ¡n', lat: 15.9753, lng: 108.2531 }],
+    interests: ['BÃ¡nh ngá»t', 'CÆ¡m'], points: 0, referralCode: 'FSHUNG01',
+    cards: [{ brand: 'Visa', last4: '4242', holder: 'PHI HUNG', isDefault: true }],
+  });
+  const owner = await User.create({ name: 'Chá»‹ HÃ  (chá»§ tiá»‡m)', email: 'store@foodsave.vn', passwordHash: hash, role: 'store', phone: '0905000111' });
+  const volunteer = await User.create({ name: 'Minh Anh', email: 'volunteer@foodsave.vn', passwordHash: hash, role: 'volunteer', phone: '0905222333', vehicle: 'Xe mÃ¡y', area: 'Háº£i ChÃ¢u', volunteerHours: 6 });
+  const others = await User.insertMany(
+    ['Thu Trang', 'Quá»‘c Báº£o', 'Ngá»c Linh', 'HoÃ ng Nam', 'Mai Anh', 'Tuáº¥n Kiá»‡t'].map((name, i) => ({
+      name, email: `user${i + 1}@foodsave.vn`, passwordHash: hash, role: 'buyer',
+      points: 900 - i * 120, impact: { bagsSaved: 30 - i * 4, kgSaved: 32 - i * 4.5, co2: (32 - i * 4.5) * CO2_PER_KG, moneySaved: 2_000_000 - i * 250_000 },
+    })),
+  );
+
+  const stores = await Store.insertMany(
+    STORES.map((s, i) => ({
+      owner: i === 0 ? owner._id : undefined,
+      name: s.name, category: s.category, address: `${s.address}, ÄÃ  Náºµng`, phone: '0236 3' + String(100000 + i * 7919).slice(0, 6),
+      description: `${s.name} tham gia FoodSave Ä‘á»ƒ giáº£m lÃ£ng phÃ­ thá»±c pháº©m. Má»—i cuá»‘i ngÃ y, chÃºng tÃ´i Ä‘Ã³ng tÃºi báº¥t ngá» vá»›i Ä‘á»“ Äƒn cÃ²n ngon vá»›i giÃ¡ chá»‰ tá»« 30%.`,
+      location: { lat: s.lat, lng: s.lng }, rating: s.rating, reviewCount: 20 + i * 7, verified: true, status: 'approved',
+      openingHours: defaultHours(), balance: i === 0 ? 1_250_000 : 0,
+    })),
+  );
+
+  const bags: any[] = [];
+  for (const store of stores) {
+    for (const b of BAGS[store.category!] ?? []) {
+      bags.push({
+        store: store._id, title: b.title, category: store.category, price: b.price, originalPrice: b.originalPrice, quantity: b.qty,
+        pickupStart: b.from, pickupEnd: b.to, contents: b.contents, weightKg: 1.2,
+        description: 'Ná»™i dung tÃºi thay Ä‘á»•i má»—i ngÃ y tÃ¹y theo Ä‘á»“ Äƒn cÃ²n láº¡i. Äáº£m báº£o váº«n ngon vÃ  an toÃ n!',
+      });
+    }
+  }
+  const createdBags = await Bag.insertMany(bags);
+  const songHanBags = createdBags.filter((b) => String(b.store) === String(stores[0]._id));
+  // One paused bag for the store's "Táº¡m dá»«ng" state
+  await Bag.create({ store: stores[0]._id, title: 'TÃºi bÃ¡nh máº·n', category: 'BÃ¡nh ngá»t', price: 30000, originalPrice: 75000, quantity: 0, pickupStart: '19:00', pickupEnd: '21:00', status: 'paused', weightKg: 1 });
+
+  // Past completed orders for the demo buyer â†’ impact, points, reviews
+  const pastOrders = [];
+  for (let i = 0; i < 6; i++) {
+    const bag = createdBags[i % createdBags.length];
+    const when = new Date(Date.now() - (i * 9 + 1) * 864e5);
+    pastOrders.push({
+      code: 'FS10' + (2300 + i), buyer: buyer._id, store: bag.store, bag: bag._id, qty: 1, subtotal: bag.price, discount: 0, total: bag.price,
+      pickupSlot: `${bag.pickupStart} â€“ ${bag.pickupEnd}`, paymentMethod: i % 2 ? 'momo' : 'cash', status: 'completed',
+      pickupCode: String(100000 + i), completedAt: when, createdAt: when, reviewed: i < 2,
+    });
+  }
+  pastOrders.push({
+    code: 'FS102399', buyer: buyer._id, store: stores[2]._id, bag: createdBags[3]._id, qty: 1, subtotal: 30000, total: 30000,
+    pickupSlot: '19:30 â€“ 20:30', paymentMethod: 'cash', status: 'cancelled', cancelReason: 'TÃ´i báº­n Ä‘á»™t xuáº¥t', pickupCode: '999999',
+    createdAt: new Date(Date.now() - 20 * 864e5),
+  });
+  const orders: any[] = (await Order.insertMany(pastOrders as any[], { timestamps: false } as any)) as any;
+  const kg = 6 * 1.2;
+  await User.updateOne({ _id: buyer._id }, { points: 380, impact: { bagsSaved: 6, kgSaved: kg, co2: kg * CO2_PER_KG, moneySaved: 420000 } });
+  await PointTx.insertMany([
+    { user: buyer._id, type: 'earn', amount: 120, reason: 'ThÆ°á»Ÿng chÃ o má»«ng' },
+    ...orders.slice(0, 6).map((o: any) => ({ user: buyer._id, type: 'earn', amount: 45, reason: 'Giáº£i cá»©u tÃºi báº¥t ngá»', createdAt: o.completedAt })),
+    { user: buyer._id, type: 'spend', amount: 10, reason: 'Äá»•i voucher 10.000Ä‘' },
+  ]);
+
+  // Pending orders from other buyers so the store dashboard isn't empty
+  for (const [i, u] of others.slice(0, 3).entries()) {
+    const bag = songHanBags[i % songHanBags.length];
+    await Order.create({
+      code: 'FS20' + (5100 + i), buyer: u._id, store: stores[0]._id, bag: bag._id, qty: 1, subtotal: bag.price, total: bag.price,
+      pickupSlot: `${bag.pickupStart} â€“ ${bag.pickupEnd}`, paymentMethod: 'cash', status: i === 2 ? 'ready' : 'pending', pickupCode: String(200000 + i),
+    });
+  }
+  // Completed sales for revenue charts
+  for (let d = 0; d < 7; d++) {
+    for (let k = 0; k < (d % 3) + 1; k++) {
+      const bag = songHanBags[k % songHanBags.length];
+      const when = new Date(Date.now() - d * 864e5 - k * 3600e3);
+      await Order.collection.insertOne({
+        code: `FS3${d}${k}00`, buyer: others[(d + k) % others.length]._id, store: stores[0]._id, bag: bag._id, qty: 1, subtotal: bag.price, discount: 0,
+        total: bag.price, pickupSlot: '19:00 â€“ 21:00', paymentMethod: 'cash', status: 'completed', pickupCode: '0', reviewed: false, completedAt: when, createdAt: when, updatedAt: when,
+      });
+    }
+  }
+
+  const reviewTexts = [
+    { rating: 5, comment: 'BÃ¡nh ráº¥t ngon, tÃºi nhiá»u Ä‘á»“ hÆ¡n mong Ä‘á»£i. Chá»§ tiá»‡m thÃ¢n thiá»‡n!', tags: ['Äá»“ Äƒn ngon', 'ÄÃ¡ng tiá»n'], reply: 'Cáº£m Æ¡n báº¡n Ä‘Ã£ á»§ng há»™ tiá»‡m nhÃ© â¤ï¸' },
+    { rating: 4, comment: 'Äá»“ Äƒn á»•n, nhÆ°ng pháº£i Ä‘á»£i hÆ¡i lÃ¢u lÃºc nháº­n.', tags: ['ÄÃ¡ng tiá»n'] },
+    { rating: 5, comment: 'Láº§n thá»© 3 mua rá»“i, láº§n nÃ o cÅ©ng hÃ i lÃ²ng.', tags: ['Äá»“ Äƒn ngon', 'NhÃ¢n viÃªn thÃ¢n thiá»‡n'] },
+  ];
+  for (const store of stores) {
+    for (const [i, t] of reviewTexts.entries()) {
+      await Review.create({ store: store._id, buyer: others[i]._id, ...t });
+    }
+  }
+  await Review.create({ store: orders[0].store, buyer: buyer._id, order: orders[0]._id, rating: 5, comment: 'TÃºi Ä‘áº§y áº¯p, ráº¥t Ä‘Ã¡ng tiá»n!', tags: ['ÄÃ¡ng tiá»n'] });
+
+  const in30 = new Date(Date.now() + 30 * 864e5);
+  await Voucher.insertMany([
+    { code: 'GIAICUU20', title: 'Giáº£m 20.000Ä‘', discount: 20000, minOrder: 40000, expiresAt: in30, owner: buyer._id },
+    { code: 'XANH10', title: 'Giáº£m 10%', percent: 10, minOrder: 0, expiresAt: in30, owner: buyer._id },
+    { code: 'BANHNGOT15', title: 'Giáº£m 15.000Ä‘ cho bÃ¡nh ngá»t', discount: 15000, minOrder: 50000, expiresAt: new Date(Date.now() + 5 * 864e5), owner: buyer._id },
+    { code: 'FOODSAVE', title: 'Giáº£m 5.000Ä‘', discount: 5000, minOrder: 0, expiresAt: in30 },
+  ]);
+
+  const campaigns = await Campaign.insertMany([
+    { title: 'Bá»¯a cÆ¡m áº¥m cho tráº» em vÃ¹ng cao', organization: 'Quá»¹ TrÃ¡i Tim Xanh', location: 'MÃ¡i áº¥m Hoa Há»“ng, Háº£i ChÃ¢u', description: 'Má»—i suáº¥t Äƒn 25.000Ä‘ giÃºp má»™t em nhá» cÃ³ bá»¯a tá»‘i Ä‘áº§y Ä‘á»§ dinh dÆ°á»¡ng. FoodSave káº¿t há»£p cá»­a hÃ ng Ä‘á»‘i tÃ¡c náº¥u vÃ  tÃ¬nh nguyá»‡n viÃªn giao táº­n nÆ¡i.', goalMeals: 2000, raisedMeals: 1340, donors: 412, endsAt: new Date(Date.now() + 12 * 864e5) },
+    { title: 'Suáº¥t Äƒn 0 Ä‘á»“ng cho bá»‡nh nhÃ¢n', organization: 'Báº¿p YÃªu ThÆ°Æ¡ng ÄÃ  Náºµng', location: 'Bá»‡nh viá»‡n C, Háº£i ChÃ¢u', description: 'Há»— trá»£ bá»¯a trÆ°a miá»…n phÃ­ cho bá»‡nh nhÃ¢n vÃ  ngÆ°á»i nhÃ  cÃ³ hoÃ n cáº£nh khÃ³ khÄƒn.', goalMeals: 1500, raisedMeals: 620, donors: 188, endsAt: new Date(Date.now() + 20 * 864e5) },
+    { title: 'Táº¿t áº¥m cho ngÆ°á»i vÃ´ gia cÆ°', organization: 'NhÃ³m Thiá»‡n Nguyá»‡n SÃ´ng HÃ n', location: 'Cáº§u Rá»“ng, SÆ¡n TrÃ ', description: 'PhÃ¡t suáº¥t Äƒn nÃ³ng má»—i tá»‘i thá»© Báº£y cho ngÆ°á»i vÃ´ gia cÆ° quanh khu vá»±c cáº§u Rá»“ng.', goalMeals: 1000, raisedMeals: 905, donors: 301, endsAt: new Date(Date.now() + 4 * 864e5) },
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\(auth)\_layout.tsx ===
+import { Stack } from 'expo-router';
+import { colors } from '@/theme';
+
+export default function AuthLayout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\buyer\(tabs)\impact.tsx ===
+import { ComingSoon } from '@/components/tabs';
+
+export default function Placeholder() {
+  return <ComingSoon title="TÃ¡c Ä‘á»™ng" />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\buyer\(tabs)\orders.tsx ===
+import { ComingSoon } from '@/components/tabs';
+
+export default function Placeholder() {
+  return <ComingSoon title="ÄÆ¡n hÃ ng" />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\buyer\(tabs)\_layout.tsx ===
+import { House, Map, ShoppingBag, Leaf, User } from 'lucide-react-native';
+import { Tabs, tabIcon, tabScreenOptions } from '@/components/tabs';
+
+export default function TabsLayout() {
+  return (
+    <Tabs screenOptions={tabScreenOptions}>
+      <Tabs.Screen name="home" options={{ title: 'Trang chá»§', tabBarIcon: tabIcon(House) }} />
+      <Tabs.Screen name="map" options={{ title: 'Báº£n Ä‘á»“', tabBarIcon: tabIcon(Map) }} />
+      <Tabs.Screen name="orders" options={{ title: 'ÄÆ¡n hÃ ng', tabBarIcon: tabIcon(ShoppingBag) }} />
+      <Tabs.Screen name="impact" options={{ title: 'TÃ¡c Ä‘á»™ng', tabBarIcon: tabIcon(Leaf) }} />
+      <Tabs.Screen name="account" options={{ title: 'TÃ i khoáº£n', tabBarIcon: tabIcon(User) }} />
+    </Tabs>
+  );
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\buyer\_layout.tsx ===
+import { Stack } from 'expo-router';
+import { colors } from '@/theme';
+
+export default function Layout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\store\(tabs)\orders.tsx ===
+import { ComingSoon } from '@/components/tabs';
+
+export default function Placeholder() {
+  return <ComingSoon title="ÄÆ¡n hÃ ng" />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\store\(tabs)\_layout.tsx ===
+import { LayoutDashboard, ShoppingBag, ClipboardList, ChartColumn, Store } from 'lucide-react-native';
+import { Tabs, tabIcon, tabScreenOptions } from '@/components/tabs';
+
+export default function TabsLayout() {
+  return (
+    <Tabs screenOptions={tabScreenOptions}>
+      <Tabs.Screen name="dashboard" options={{ title: 'Tá»•ng quan', tabBarIcon: tabIcon(LayoutDashboard) }} />
+      <Tabs.Screen name="bags" options={{ title: 'TÃºi', tabBarIcon: tabIcon(ShoppingBag) }} />
+      <Tabs.Screen name="orders" options={{ title: 'ÄÆ¡n hÃ ng', tabBarIcon: tabIcon(ClipboardList) }} />
+      <Tabs.Screen name="revenue" options={{ title: 'Doanh thu', tabBarIcon: tabIcon(ChartColumn) }} />
+      <Tabs.Screen name="profile" options={{ title: 'Cá»­a hÃ ng', tabBarIcon: tabIcon(Store) }} />
+    </Tabs>
+  );
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\store\onboard\_layout.tsx ===
+import { Stack } from 'expo-router';
+import { colors } from '@/theme';
+
+export default function Layout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\store\_layout.tsx ===
+import { Stack } from 'expo-router';
+import { colors } from '@/theme';
+
+export default function Layout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\volunteer\(tabs)\_layout.tsx ===
+import { ClipboardList, Map, History, User } from 'lucide-react-native';
+import { Tabs, tabIcon, tabScreenOptions } from '@/components/tabs';
+
+export default function TabsLayout() {
+  return (
+    <Tabs screenOptions={tabScreenOptions}>
+      <Tabs.Screen name="tasks" options={{ title: 'Nhiá»‡m vá»¥', tabBarIcon: tabIcon(ClipboardList) }} />
+      <Tabs.Screen name="map" options={{ title: 'Báº£n Ä‘á»“', tabBarIcon: tabIcon(Map) }} />
+      <Tabs.Screen name="history" options={{ title: 'Lá»‹ch sá»­', tabBarIcon: tabIcon(History) }} />
+      <Tabs.Screen name="profile" options={{ title: 'Há»“ sÆ¡', tabBarIcon: tabIcon(User) }} />
+    </Tabs>
+  );
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\volunteer\_layout.tsx ===
+import { Stack } from 'expo-router';
+import { colors } from '@/theme';
+
+export default function Layout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\app\_layout.tsx ===
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  useFonts,
+  BeVietnamPro_400Regular,
+  BeVietnamPro_500Medium,
+  BeVietnamPro_600SemiBold,
+  BeVietnamPro_700Bold,
+} from '@expo-google-fonts/be-vietnam-pro';
+import { queryClient } from '@/api/queryClient';
+import { AuthProvider } from '@/context/auth';
+import { LocationProvider } from '@/context/location';
+import { CartProvider } from '@/context/cart';
+import { colors } from '@/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function RootLayout() {
+  const [loaded] = useFonts({ BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold, BeVietnamPro_700Bold });
+
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync().catch(() => {});
+  }, [loaded]);
+
+  if (!loaded) return null;
+
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <LocationProvider>
+            <CartProvider>
+              <StatusBar style="dark" />
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
+                <Stack.Screen name="index" options={{ animation: 'fade' }} />
+              </Stack>
+            </CartProvider>
+          </LocationProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\components\tabs.tsx ===
+import { Tabs } from 'expo-router';
+import type { ColorValue } from 'react-native';
+import { LucideIcon } from 'lucide-react-native';
+import { colors, fonts } from '@/theme';
+import { Screen, Text, Illustration } from './ui';
+import { Hammer } from 'lucide-react-native';
+
+/** Nav/Bottom Nav from Figma: white bar, green active tint, caption labels. */
+export const tabScreenOptions = {
+  headerShown: false,
+  tabBarActiveTintColor: colors.primary500,
+  tabBarInactiveTintColor: colors.textTertiary,
+  tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 84, paddingTop: 8 },
+  tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 12, marginTop: 2 },
+} as const;
+
+export function tabIcon(Icon: LucideIcon) {
+  return function TabIcon({ color }: { color: ColorValue }) {
+    return <Icon size={24} color={color as string} strokeWidth={2} />;
+  };
+}
+
+export { Tabs };
+
+/** Temporary screen for tabs that later phases will fill in. */
+export function ComingSoon({ title }: { title: string }) {
+  return (
+    <Screen contentStyle={{ alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+      <Illustration icon={Hammer} size={180} />
+      <Text variant="h2" center>
+        {title}
+      </Text>
+      <Text center>MÃ n hÃ¬nh nÃ y sáº½ Ä‘Æ°á»£c hoÃ n thiá»‡n á»Ÿ giai Ä‘oáº¡n tiáº¿p theo.</Text>
+    </Screen>
+  );
+}
+
+=== C:\University\nam4\UXUI\SaveFood\mobile\src\context\auth.tsx ===
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, loadToken, setToken } from '@/api/client';
+import type { Role, Store, User } from '@/api/types';
+import { queryClient } from '@/api/queryClient';
+
+type AuthState = {
+  user: User | null;
+  store: Store | null;
+  ready: boolean;
+  login: (email: string, password: string) => Promise<User>;
+  register: (data: { name: string; email: string; password: string; phone?: string; role: Role }) => Promise<User>;
+  logout: () => Promise<void>;
+  refresh: () => Promise<void>;
+  setUser: (u: User) => void;
+};
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [store, setStore] = useState<Store | null>(null);
+  const [ready, setReady] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const { data } = await api.get('/auth/me');
+    setUser(data.user);
+    setStore(data.store);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        if (await loadToken()) await refresh();
+      } catch {
+        await setToken(null);
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [refresh]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const { data } = await api.post('/auth/login', { email: email.trim(), password });
+      await setToken(data.token);
+      setUser(data.user);
+      await refresh().catch(() => {});
+      return data.user as User;
+    },
+    [refresh],
+  );
+
+  const register = useCallback(async (body: { name: string; email: string; password: string; phone?: string; role: Role }) => {
+    const { data } = await api.post('/auth/register', { ...body, email: body.email.trim() });
+    await setToken(data.token);
+    setUser(data.user);
+    setStore(null);
+    return data.user as User;
+  }, []);
+
+  const logout = useCallback(async () => {
+    await setToken(null);
+    setUser(null);
+    setStore(null);
+    queryClient.clear();
+  }, []);
+
+  const value = useMemo(() => ({ user, store, ready, login, register, logout, refresh, setUser }), [user, store, ready, login, register, logout, refresh]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
+
+/** Route group for each role. */
+export function homeFor(role?: Role) {
+  if (role === 'store') return '/store/dashboard' as const;
+  if (role === 'volunteer') return '/volunteer/tasks' as const;
+  return '/buyer/home' as const;
+}
+
+=== C:\University\nam4\UXUI\SaveFood\server\src\middleware\auth.ts ===
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import type { Role } from '../models';
+
+export const JWT_SECRET = process.env.JWT_SECRET || 'foodsave-dev-secret';
+
+export interface AuthRequest extends Request {
+  userId?: string;
+  role?: Role;
+}
+
+export function signToken(userId: string, role: Role) {
+  return jwt.sign({ sub: userId, role }, JWT_SECRET, { expiresIn: '30d' });
+}
+
+export function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return res.status(401).json({ message: 'Báº¡n cáº§n Ä‘Äƒng nháº­p' });
+  try {
+    const payload = jwt.verify(header.slice(7), JWT_SECRET) as unknown as { sub: string; role: Role };
+    req.userId = payload.sub;
+    req.role = payload.role;
+    next();
+  } catch {
+    res.status(401).json({ message: 'PhiÃªn Ä‘Äƒng nháº­p Ä‘Ã£ háº¿t háº¡n' });
+  }
+}
+
+export function requireRole(...roles: Role[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.role || !roles.includes(req.role)) return res.status(403).json({ message: 'KhÃ´ng cÃ³ quyá»n truy cáº­p' });
+    next();
+  };
+}
+
+/** Wraps async route handlers so thrown errors reach the error middleware. */
+export const ah =
+  (fn: (req: AuthRequest, res: Response, next: NextFunction) => Promise<unknown>) =>
+  (req: AuthRequest, res: Response, next: NextFunction) => {
+    fn(req, res, next).catch(next);
+  };
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+=== C:\University\nam4\UXUI\SaveFood\server\src\routes\auth.ts ===
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { User, Store } from '../models';
+import { ah, requireAuth, signToken, HttpError } from '../middleware/auth';
+import { publicUser } from '../utils';
+
+const r = Router();
+
+r.post(
+  '/register',
+  ah(async (req, res) => {
+    const { name, email, password, role = 'buyer', phone } = req.body ?? {};
+    if (!name || !email || !password) throw new HttpError(400, 'Vui lÃ²ng nháº­p Ä‘áº§y Ä‘á»§ há» tÃªn, email vÃ  máº­t kháº©u');
+    if (String(password).length < 6) throw new HttpError(400, 'Máº­t kháº©u pháº£i cÃ³ Ã­t nháº¥t 6 kÃ½ tá»±');
+    if (!['buyer', 'store', 'volunteer'].includes(role)) throw new HttpError(400, 'Vai trÃ² khÃ´ng há»£p lá»‡');
+    const exists = await User.findOne({ email: String(email).toLowerCase() });
+    if (exists) throw new HttpError(409, 'Email nÃ y Ä‘Ã£ Ä‘Æ°á»£c Ä‘Äƒng kÃ½');
+    const user = await User.create({
+      name,
+      email,
+      phone,
+      role,
+      passwordHash: await bcrypt.hash(password, 10),
+      referralCode: 'FS' + Math.random().toString(36).slice(2, 8).toUpperCase(),
+    });
+    res.status(201).json({ token: signToken(user.id, user.role as any), user: publicUser(user) });
+  }),
+);
+
+r.post(
+  '/login',
+  ah(async (req, res) => {
+    const { email, password } = req.body ?? {};
+    const user = await User.findOne({ email: String(email ?? '').toLowerCase() });
+    if (!user || !(await bcrypt.compare(String(password ?? ''), user.passwordHash)))
+      throw new HttpError(401, 'Email hoáº·c máº­t kháº©u khÃ´ng Ä‘Ãºng');
+    res.json({ token: signToken(user.id, user.role as any), user: publicUser(user) });
+  }),
+);
+
+r.get(
+  '/me',
+  requireAuth,
+  ah(async (req, res) => {
+    const user = await User.findById(req.userId);
+    if (!user) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y tÃ i khoáº£n');
+    const store = user.role === 'store' ? await Store.findOne({ owner: user._id }) : null;
+    res.json({ user: publicUser(user), store });
+  }),
+);
+
+// ---- Mocked flows (UI only): OTP & password reset always succeed ----
+r.post('/send-otp', (_req, res) => res.json({ ok: true, message: 'ÄÃ£ gá»­i mÃ£ OTP (giáº£ láº­p)' }));
+r.post('/verify-otp', (req, res) => {
+  const code = String(req.body?.code ?? '');
+  if (code.length !== 6) return res.status(400).json({ message: 'MÃ£ OTP gá»“m 6 chá»¯ sá»‘' });
+  res.json({ ok: true });
+});
+r.post(
+  '/reset-password',
+  ah(async (req, res) => {
+    const { email, password } = req.body ?? {};
+    const user = await User.findOne({ email: String(email ?? '').toLowerCase() });
+    // Demo: if the account exists, really update the password.
+    if (user && password && String(password).length >= 6) {
+      user.passwordHash = await bcrypt.hash(password, 10);
+      await user.save();
+    }
+    res.json({ ok: true });
+  }),
+);
+
+export default r;
+
+=== C:\University\nam4\UXUI\SaveFood\server\src\routes\campaigns.ts ===
+import { Router } from 'express';
+import { Campaign, Donation, Types } from '../models';
+import { ah, requireAuth, HttpError } from '../middleware/auth';
+import { addPoints, notify } from '../utils';
+
+const r = Router();
+
+export const MEAL_PRICE = 25000;
+
+r.get('/', ah(async (_req, res) => res.json(await Campaign.find().sort({ endsAt: 1 }))));
+
+r.get(
+  '/summary',
+  requireAuth,
+  ah(async (req, res) => {
+    const [mine, all] = await Promise.all([
+      Donation.aggregate([{ $match: { user: new Types.ObjectId(req.userId) } }, { $group: { _id: null, meals: { $sum: '$meals' }, amount: { $sum: '$amount' } } }]),
+      Donation.aggregate([{ $group: { _id: null, meals: { $sum: '$meals' } } }]),
+    ]);
+    res.json({ myMeals: mine[0]?.meals ?? 0, myAmount: mine[0]?.amount ?? 0, communityMeals: (all[0]?.meals ?? 0) + 12480, mealPrice: MEAL_PRICE });
+  }),
+);
+
+r.get(
+  '/:id',
+  ah(async (req, res) => {
+    if (!Types.ObjectId.isValid(String(req.params.id))) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y chiáº¿n dá»‹ch');
+    const c = await Campaign.findById(req.params.id).lean();
+    if (!c) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y chiáº¿n dá»‹ch');
+    const recent = await Donation.find({ campaign: c._id }).sort({ createdAt: -1 }).limit(10).populate('user', 'name avatar');
+    res.json({
+      ...c,
+      recent: recent.map((d: any) => ({ _id: d._id, meals: d.meals, message: d.message, createdAt: d.createdAt, name: d.anonymous ? 'áº¨n danh' : d.user?.name })),
+    });
+  }),
+);
+
+// B-54/B-55
+r.post(
+  '/:id/donate',
+  requireAuth,
+  ah(async (req, res) => {
+    const meals = Math.max(1, Math.floor(Number(req.body.meals)));
+    const campaign = await Campaign.findById(req.params.id);
+    if (!campaign) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y chiáº¿n dá»‹ch');
+    const donation = await Donation.create({ user: req.userId, campaign: campaign._id, meals, amount: meals * MEAL_PRICE, message: req.body.message, anonymous: !!req.body.anonymous });
+    campaign.raisedMeals = (campaign.raisedMeals ?? 0) + meals;
+    campaign.donors = (campaign.donors ?? 0) + 1;
+    await campaign.save();
+    await addPoints(req.userId, meals * 10, `QuyÃªn gÃ³p ${meals} suáº¥t Äƒn`);
+    await notify(req.userId, 'Cáº£m Æ¡n táº¥m lÃ²ng cá»§a báº¡n â¤ï¸', `Báº¡n Ä‘Ã£ quyÃªn gÃ³p ${meals} suáº¥t Äƒn cho "${campaign.title}".`, 'impact');
+    res.status(201).json({ donation, campaign });
+  }),
+);
+
+export default r;
+
+=== C:\University\nam4\UXUI\SaveFood\server\src\routes\impact.ts ===
+import { Router } from 'express';
+import { User, Order, Reward, Donation, PointTx } from '../models';
+import { ah, requireAuth, HttpError } from '../middleware/auth';
+import { addPoints, notify, randomCode } from '../utils';
+
+const r = Router();
+r.use(requireAuth);
+
+/** Badges are derived from real stats, so no separate collection is needed. */
+const BADGES = [
+  { id: 'first', title: 'NgÆ°á»i giáº£i cá»©u Ä‘áº§u tiÃªn', desc: 'Giáº£i cá»©u tÃºi báº¥t ngá» Ä‘áº§u tiÃªn', icon: 'leaf', metric: 'bags', goal: 1 },
+  { id: 'bags10', title: 'Chiáº¿n binh xanh', desc: 'Giáº£i cá»©u 10 tÃºi báº¥t ngá»', icon: 'bag', metric: 'bags', goal: 10 },
+  { id: 'kg25', title: 'SiÃªu anh hÃ¹ng 25kg', desc: 'Cá»©u 25 kg Ä‘á»“ Äƒn', icon: 'trophy', metric: 'kg', goal: 25 },
+  { id: 'co2', title: 'Báº£o vá»‡ khÃ­ háº­u', desc: 'Giáº£m 50 kg COâ‚‚', icon: 'co2', metric: 'co2', goal: 50 },
+  { id: 'donor', title: 'TrÃ¡i tim nhÃ¢n Ã¡i', desc: 'QuyÃªn gÃ³p suáº¥t Äƒn Ä‘áº§u tiÃªn', icon: 'hand-heart', metric: 'donations', goal: 1 },
+  { id: 'review', title: 'NgÆ°á»i gÃ³p Ã½', desc: 'Viáº¿t 3 Ä‘Ã¡nh giÃ¡', icon: 'star', metric: 'reviews', goal: 3 },
+  { id: 'streak', title: 'Chuá»—i 7 ngÃ y', desc: 'Giáº£i cá»©u 7 ngÃ y liÃªn tiáº¿p', icon: 'flame', metric: 'streak', goal: 7 },
+  { id: 'friends', title: 'Äáº¡i sá»© FoodSave', desc: 'Má»i 3 báº¡n bÃ¨ tham gia', icon: 'users', metric: 'referrals', goal: 3 },
+];
+
+async function stats(userId: string) {
+  const user = await User.findById(userId);
+  if (!user) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y tÃ i khoáº£n');
+  const [donations, reviews, completed] = await Promise.all([
+    Donation.countDocuments({ user: userId }),
+    Order.countDocuments({ buyer: userId, reviewed: true }),
+    Order.find({ buyer: userId, status: 'completed' }).select('completedAt'),
+  ]);
+  const days = new Set(completed.map((o) => o.completedAt?.toISOString().slice(0, 10)));
+  let streak = 0;
+  for (let i = 0; days.has(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)); i++) streak++;
+  return {
+    user,
+    values: {
+      bags: user.impact?.bagsSaved ?? 0,
+      kg: user.impact?.kgSaved ?? 0,
+      co2: user.impact?.co2 ?? 0,
+      donations,
+      reviews,
+      streak,
+      referrals: 0,
+    } as Record<string, number>,
+  };
+}
+
+// B-43
+r.get(
+  '/',
+  ah(async (req, res) => {
+    const { user, values } = await stats(req.userId!);
+    const since = new Date(Date.now() - 180 * 864e5);
+    const orders = await Order.find({ buyer: req.userId, status: 'completed', completedAt: { $gte: since } }).populate('bag', 'weightKg');
+    const months: Record<string, number> = {};
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date();
+      d.setMonth(d.getMonth() - i);
+      months[`T${d.getMonth() + 1}`] = 0;
+    }
+    for (const o of orders) {
+      const key = `T${o.completedAt!.getMonth() + 1}`;
+      if (key in months) months[key] += ((o.bag as any)?.weightKg ?? 1) * (o.qty ?? 1);
+    }
+    res.json({
+      impact: user.impact,
+      points: user.points,
+      streak: values.streak,
+      monthly: Object.entries(months).map(([month, kg]) => ({ month, kg })),
+      equivalents: { meals: Math.round(values.kg * 2.5), trees: Math.round(values.co2 / 21), water: Math.round(values.kg * 1000) },
+    });
+  }),
+);
+
+// B-44 / B-45
+r.get(
+  '/badges',
+  ah(async (req, res) => {
+    const { values } = await stats(req.userId!);
+    res.json(BADGES.map((b) => ({ ...b, progress: Math.min(values[b.metric] ?? 0, b.goal), unlocked: (values[b.metric] ?? 0) >= b.goal })));
+  }),
+);
+
+// B-46: weekly challenges computed from this week's activity
+r.get(
+  '/challenges',
+  ah(async (req, res) => {
+    const monday = new Date();
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    monday.setHours(0, 0, 0, 0);
+    const week = await Order.find({ buyer: req.userId, status: 'completed', completedAt: { $gte: monday } }).populate('store', 'category');
+    const cats = new Set(week.map((o: any) => o.store?.category));
+    const donations = await Donation.countDocuments({ user: req.userId, createdAt: { $gte: monday } });
+    res.json([
+      { id: 'w3', title: 'Giáº£i cá»©u 3 tÃºi trong tuáº§n', reward: 50, progress: Math.min(week.length, 3), goal: 3, endsIn: '3 ngÃ y' },
+      { id: 'cat', title: 'Thá»­ 2 loáº¡i cá»­a hÃ ng khÃ¡c nhau', reward: 30, progress: Math.min(cats.size, 2), goal: 2, endsIn: '3 ngÃ y' },
+      { id: 'don', title: 'QuyÃªn gÃ³p 1 suáº¥t Äƒn', reward: 20, progress: Math.min(donations, 1), goal: 1, endsIn: '3 ngÃ y' },
+      { id: 'w10', title: 'Thá»­ thÃ¡ch thÃ¡ng: 10 tÃºi', reward: 200, progress: Math.min(week.length, 10), goal: 10, endsIn: '14 ngÃ y' },
+    ]);
+  }),
+);
+
+// B-47
+r.get(
+  '/leaderboard',
+  ah(async (req, res) => {
+    const users = await User.find({ role: 'buyer' }).sort({ 'impact.kgSaved': -1, points: -1 }).limit(50).select('name avatar impact points');
+    const rows = users.map((u, i) => ({ rank: i + 1, _id: u._id, name: u.name, avatar: u.avatar, kg: u.impact?.kgSaved ?? 0, points: u.points, me: String(u._id) === req.userId }));
+    res.json(rows);
+  }),
+);
+
+// B-50
+r.get('/rewards', ah(async (_req, res) => res.json(await Reward.find().sort({ cost: 1 }))));
+r.post(
+  '/rewards/:id/redeem',
+  ah(async (req, res) => {
+    const reward = await Reward.findById(req.params.id);
+    const user = await User.findById(req.userId);
+    if (!reward || !user) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y quÃ ');
+    if ((reward.stock ?? 0) <= 0) throw new HttpError(400, 'QuÃ  Ä‘Ã£ háº¿t');
+    if (user.points < (reward.cost ?? 0)) throw new HttpError(400, 'Báº¡n chÆ°a Ä‘á»§ Ä‘iá»ƒm');
+    await addPoints(user._id, -(reward.cost ?? 0), `Äá»•i quÃ : ${reward.title}`);
+    reward.stock = (reward.stock ?? 1) - 1;
+    await reward.save();
+    const code = 'GIFT-' + randomCode(6, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+    await notify(user._id, 'Äá»•i quÃ  thÃ nh cÃ´ng', `${reward.title} â€” mÃ£: ${code}`, 'promo');
+    res.json({ ok: true, code, points: user.points - (reward.cost ?? 0) });
+  }),
+);
+
+export { BADGES, PointTx };
+export default r;
+
+=== C:\University\nam4\UXUI\SaveFood\server\src\routes\orders.ts ===
+import { Router } from 'express';
+import { Order, Bag, Store, Voucher, Review, Report, Message, User, Types } from '../models';
+import { ah, requireAuth, requireRole, HttpError, AuthRequest } from '../middleware/auth';
+import { addPoints, notify, randomCode, CO2_PER_KG } from '../utils';
+
+const r = Router();
+r.use(requireAuth);
+
+const populateOrder = (q: any) =>
+  q.populate('store', 'name address location phone logo cover rating').populate('bag', 'title image price originalPrice pickupStart pickupEnd weightKg category').populate('buyer', 'name phone avatar');
+
+/** Loads an order the caller is allowed to see (its buyer or the owning store). */
+async function loadOrder(req: AuthRequest, id: string) {
+  if (!Types.ObjectId.isValid(id)) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y Ä‘Æ¡n hÃ ng');
+  const order: any = await populateOrder(Order.findById(id));
+  if (!order) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y Ä‘Æ¡n hÃ ng');
+  const isBuyer = String(order.buyer?._id) === req.userId;
+  let isStore = false;
+  if (req.role === 'store') isStore = !!(await Store.exists({ _id: order.store?._id, owner: req.userId }));
+  if (!isBuyer && !isStore) throw new HttpError(403, 'KhÃ´ng cÃ³ quyá»n xem Ä‘Æ¡n hÃ ng nÃ y');
+  return { order, isBuyer, isStore };
+}
+
+// ---------- Vouchers (B-30, B-31) ----------
+r.get(
+  '/vouchers',
+  ah(async (req, res) => {
+    const vouchers = await Voucher.find({ $or: [{ owner: req.userId }, { owner: null }], used: false }).sort({ expiresAt: 1 });
+    res.json(vouchers);
+  }),
+);
+r.post(
+  '/vouchers/claim',
+  ah(async (req, res) => {
+    const code = String(req.body.code ?? '').trim().toUpperCase();
+    const v = await Voucher.findOne({ code, owner: null });
+    if (!v) throw new HttpError(404, 'MÃ£ voucher khÃ´ng tá»“n táº¡i');
+    const mine = await Voucher.findOne({ code, owner: req.userId });
+    if (mine) throw new HttpError(409, 'Báº¡n Ä‘Ã£ lÆ°u voucher nÃ y');
+    const { _id, ...rest } = v.toObject();
+    res.status(201).json(await Voucher.create({ ...rest, owner: req.userId }));
+  }),
+);
+
+function voucherDiscount(v: any, subtotal: number) {
+  if (!v) return 0;
+  if (v.expiresAt && v.expiresAt < new Date()) throw new HttpError(400, 'Voucher Ä‘Ã£ háº¿t háº¡n');
+  if (subtotal < (v.minOrder ?? 0)) throw new HttpError(400, `ÄÆ¡n tá»‘i thiá»ƒu ${v.minOrder.toLocaleString('vi-VN')}Ä‘ Ä‘á»ƒ dÃ¹ng voucher nÃ y`);
+  const d = v.percent ? Math.round((subtotal * v.percent) / 100) : v.discount ?? 0;
+  return Math.min(d, subtotal);
+}
+
+// ---------- Buyer: create order (B-27 â†’ B-33) ----------
+r.post(
+  '/',
+  requireRole('buyer'),
+  ah(async (req, res) => {
+    const { bagId, qty = 1, pickupSlot, paymentMethod = 'cash', voucherId, note } = req.body ?? {};
+    const bag = await Bag.findById(bagId);
+    if (!bag || bag.status !== 'active') throw new HttpError(400, 'TÃºi nÃ y hiá»‡n khÃ´ng cÃ²n bÃ¡n');
+    const n = Math.max(1, Number(qty));
+    // Atomically reserve stock so two buyers can't take the last bag.
+    const reserved = await Bag.findOneAndUpdate({ _id: bag._id, quantity: { $gte: n } }, { $inc: { quantity: -n } }, { new: true });
+    if (!reserved) throw new HttpError(400, `Chá»‰ cÃ²n ${bag.quantity} tÃºi`);
+    if (reserved.quantity === 0) {
+      reserved.status = 'soldout';
+      await reserved.save();
+    }
+    const subtotal = bag.price * n;
+    let voucher: any = null;
+    let discount = 0;
+    try {
+      if (voucherId) {
+        voucher = await Voucher.findOne({ _id: voucherId, $or: [{ owner: req.userId }, { owner: null }], used: false });
+        discount = voucherDiscount(voucher, subtotal);
+      }
+    } catch (e) {
+      await Bag.updateOne({ _id: bag._id }, { $inc: { quantity: n }, status: 'active' });
+      throw e;
+    }
+    if (voucher?.owner) {
+      voucher.used = true;
+      await voucher.save();
+    }
+    const order = await Order.create({
+      code: 'FS' + randomCode(6),
+      buyer: req.userId,
+      store: bag.store,
+      bag: bag._id,
+      qty: n,
+      subtotal,
+      discount,
+      total: subtotal - discount,
+      pickupSlot: pickupSlot ?? `${bag.pickupStart} â€“ ${bag.pickupEnd}`,
+      paymentMethod,
+      voucher: voucher?._id,
+      note,
+      pickupCode: randomCode(6),
+    });
+    const store = await Store.findById(bag.store);
+    await notify(req.userId, 'Äáº·t hÃ ng thÃ nh cÃ´ng', `ÄÆ¡n ${order.code} táº¡i ${store?.name}. Nháº­n lÃºc ${order.pickupSlot}.`, 'order');
+    if (store?.owner) await notify(store.owner, 'ÄÆ¡n hÃ ng má»›i', `${n} Ã— ${bag.title} â€” ${order.code}`, 'order');
+    res.status(201).json(await populateOrder(Order.findById(order._id)));
+  }),
+);
+
+// ---------- Buyer: list (B-35) ----------
+r.get(
+  '/',
+  ah(async (req, res) => {
+    const { status } = req.query as Record<string, string>;
+    const filter: any = {};
+    if (req.role === 'store') {
+      const store = await Store.findOne({ owner: req.userId });
+      filter.store = store?._id;
+    } else filter.buyer = req.userId;
+    if (status) filter.status = { $in: status.split(',') };
+    res.json(await populateOrder(Order.find(filter).sort({ createdAt: -1 })));
+  }),
+);
+
+r.get('/:id', ah(async (req, res) => res.json((await loadOrder(req, String(req.params.id))).order)));
+
+// ---------- Buyer: cancel (B-39) ----------
+r.post(
+  '/:id/cancel',
+  ah(async (req, res) => {
+    const { order, isBuyer } = await loadOrder(req, String(req.params.id));
+    if (!['pending', 'ready'].includes(order.status)) throw new HttpError(400, 'KhÃ´ng thá»ƒ há»§y Ä‘Æ¡n hÃ ng nÃ y');
+    order.status = 'cancelled';
+    order.cancelReason = req.body.reason;
+    await order.save();
+    await Bag.updateOne({ _id: order.bag._id }, { $inc: { quantity: order.qty }, status: 'active' });
+    if (order.voucher) await Voucher.updateOne({ _id: order.voucher, owner: { $ne: null } }, { used: false });
+    const store = await Store.findById(order.store._id);
+    if (isBuyer && store?.owner) await notify(store.owner, 'ÄÆ¡n hÃ ng bá»‹ há»§y', `${order.code}: ${req.body.reason ?? ''}`, 'order');
+    if (!isBuyer) await notify(order.buyer._id, 'Cá»­a hÃ ng Ä‘Ã£ há»§y Ä‘Æ¡n', `${order.code}: ${req.body.reason ?? ''}`, 'order');
+    res.json(order);
+  }),
+);
+
+// ---------- Store: mark ready (S-11) ----------
+r.post(
+  '/:id/ready',
+  requireRole('store'),
+  ah(async (req, res) => {
+    const { order, isStore } = await loadOrder(req, String(req.params.id));
+    if (!isStore) throw new HttpError(403, 'KhÃ´ng cÃ³ quyá»n');
+    if (order.status !== 'pending') throw new HttpError(400, 'ÄÆ¡n hÃ ng khÃ´ng á»Ÿ tráº¡ng thÃ¡i chá» chuáº©n bá»‹');
+    order.status = 'ready';
+    await order.save();
+    await notify(order.buyer._id, 'TÃºi cá»§a báº¡n Ä‘Ã£ sáºµn sÃ ng', `${order.store.name} Ä‘Ã£ chuáº©n bá»‹ xong Ä‘Æ¡n ${order.code}. HÃ£y Ä‘áº¿n nháº­n nhÃ©!`, 'order');
+    res.json(order);
+  }),
+);
+
+async function completeOrder(order: any) {
+  order.status = 'completed';
+  order.completedAt = new Date();
+  await order.save();
+
+=== C:\University\nam4\UXUI\SaveFood\server\src\routes\stores.ts ===
+import { Router } from 'express';
+import { Store, Bag, Review, Order, Withdrawal, Types } from '../models';
+import { ah, requireAuth, requireRole, HttpError, AuthRequest } from '../middleware/auth';
+import { distanceKm, notify } from '../utils';
+
+const r = Router();
+
+const point = (q: any) => (q.lat && q.lng ? { lat: Number(q.lat), lng: Number(q.lng) } : undefined);
+
+async function myStore(req: AuthRequest) {
+  const store = await Store.findOne({ owner: req.userId });
+  if (!store) throw new HttpError(404, 'Báº¡n chÆ°a Ä‘Äƒng kÃ½ cá»­a hÃ ng');
+  return store;
+}
+
+// ================= Store owner (role=store) â€” declared before /:id =================
+const owner = Router();
+owner.use(requireAuth, requireRole('store'));
+
+// S-01/S-02: register partner store (auto-approved since there's no admin app yet)
+owner.post(
+  '/',
+  ah(async (req, res) => {
+    const exists = await Store.findOne({ owner: req.userId });
+    if (exists) throw new HttpError(409, 'TÃ i khoáº£n nÃ y Ä‘Ã£ cÃ³ cá»­a hÃ ng');
+    const { name, category, address, phone, description, location } = req.body ?? {};
+    if (!name || !address) throw new HttpError(400, 'Vui lÃ²ng nháº­p tÃªn vÃ  Ä‘á»‹a chá»‰ cá»­a hÃ ng');
+    const store = await Store.create({
+      owner: req.userId,
+      name,
+      category,
+      address,
+      phone,
+      description,
+      location: location ?? { lat: 16.0544, lng: 108.2022 },
+      status: 'pending',
+      openingHours: defaultHours(),
+    });
+    res.status(201).json(store);
+  }),
+);
+owner.get('/', ah(async (req, res) => res.json(await myStore(req))));
+owner.patch(
+  '/',
+  ah(async (req, res) => {
+    const store = await myStore(req);
+    const fields = ['name', 'category', 'description', 'address', 'phone', 'location', 'cover', 'logo', 'openingHours', 'settings', 'documents', 'status'];
+    for (const f of fields) if (req.body?.[f] !== undefined) (store as any)[f] = req.body[f];
+    // Demo: submitting documents approves the store immediately.
+    if (req.body?.documents) {
+      store.status = 'approved';
+      store.verified = true;
+    }
+    await store.save();
+    res.json(store);
+  }),
+);
+
+// S-04 dashboard
+owner.get(
+  '/dashboard',
+  ah(async (req, res) => {
+    const store = await myStore(req);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const [todayOrders, pending, ready, activeBags, recent] = await Promise.all([
+      Order.find({ store: store._id, createdAt: { $gte: start }, status: { $ne: 'cancelled' } }),
+      Order.countDocuments({ store: store._id, status: 'pending' }),
+      Order.countDocuments({ store: store._id, status: 'ready' }),
+      Bag.countDocuments({ store: store._id, status: 'active' }),
+      Order.find({ store: store._id, status: { $in: ['pending', 'ready'] } })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .populate('buyer', 'name avatar')
+        .populate('bag', 'title image'),
+    ]);
+    const revenueToday = todayOrders.reduce((s, o) => s + (o.total ?? 0), 0);
+    const bagsToday = todayOrders.reduce((s, o) => s + (o.qty ?? 0), 0);
+    res.json({ store, revenueToday, bagsToday, pending, ready, activeBags, recent, kgSaved: bagsToday });
+  }),
+);
+
+// S-15/S-16 revenue
+owner.get(
+  '/revenue',
+  ah(async (req, res) => {
+    const store = await myStore(req);
+    const days = Number(req.query.days ?? 7);
+    const from = new Date(Date.now() - days * 864e5);
+    from.setHours(0, 0, 0, 0);
+    const orders = await Order.find({ store: store._id, status: 'completed', createdAt: { $gte: from } }).populate('bag', 'title');
+    const byDay: Record<string, { revenue: number; orders: number }> = {};
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+      byDay[d] = { revenue: 0, orders: 0 };
+    }
+    const byBag: Record<string, { title: string; qty: number; revenue: number }> = {};
+    for (const o of orders) {
+      const d = (o as any).createdAt.toISOString().slice(0, 10);
+      if (byDay[d]) {
+        byDay[d].revenue += o.total ?? 0;
+        byDay[d].orders += 1;
+      }
+      const t = (o.bag as any)?.title ?? 'KhÃ¡c';
+      byBag[t] ??= { title: t, qty: 0, revenue: 0 };
+      byBag[t].qty += o.qty ?? 1;
+      byBag[t].revenue += o.total ?? 0;
+    }
+    const total = orders.reduce((s, o) => s + (o.total ?? 0), 0);
+    const all = await Order.find({ store: store._id });
+    const cancelled = all.filter((o) => o.status === 'cancelled').length;
+    res.json({
+      total,
+      orders: orders.length,
+      bags: orders.reduce((s, o) => s + (o.qty ?? 1), 0),
+      balance: store.balance,
+      cancelRate: all.length ? cancelled / all.length : 0,
+      days: Object.entries(byDay).map(([date, v]) => ({ date, ...v })),
+      topBags: Object.values(byBag).sort((a, b) => b.revenue - a.revenue),
+    });
+  }),
+);
+
+// S-17/S-18 reviews + reply
+owner.get(
+  '/reviews',
+  ah(async (req, res) => {
+    const store = await myStore(req);
+    res.json(await Review.find({ store: store._id }).sort({ createdAt: -1 }).populate('buyer', 'name avatar'));
+  }),
+);
+owner.patch(
+  '/reviews/:id',
+  ah(async (req, res) => {
+    const store = await myStore(req);
+    const review = await Review.findOneAndUpdate({ _id: req.params.id, store: store._id }, { reply: req.body.reply }, { new: true });
+    if (!review) throw new HttpError(404, 'KhÃ´ng tÃ¬m tháº¥y Ä‘Ã¡nh giÃ¡');
+    await notify(review.buyer, 'Cá»­a hÃ ng Ä‘Ã£ pháº£n há»“i Ä‘Ã¡nh giÃ¡', `${store.name}: "${req.body.reply}"`, 'order');
+    res.json(review);
+  }),
+);
+
+// S-23 withdraw
+owner.get('/withdrawals', ah(async (req, res) => res.json(await Withdrawal.find({ store: (await myStore(req))._id }).sort({ createdAt: -1 }))));
+owner.post(
+  '/withdrawals',
+  ah(async (req, res) => {
+    const store = await myStore(req);
+    const amount = Number(req.body.amount);
+    if (!amount || amount <= 0) throw new HttpError(400, 'Sá»‘ tiá»n khÃ´ng há»£p lá»‡');
+    if (amount > store.balance) throw new HttpError(400, 'Sá»‘ dÆ° khÃ´ng Ä‘á»§');
+    store.balance -= amount;
+    await store.save();
+    res.status(201).json(await Withdrawal.create({ store: store._id, amount, bank: req.body.bank }));
+  }),
+);
+
+// S-05..S-09 bags CRUD
+owner.get('/bags', ah(async (req, res) => res.json(await Bag.find({ store: (await myStore(req))._id }).sort({ createdAt: -1 }))));
+owner.post(

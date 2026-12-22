@@ -21,15 +21,33 @@ const KEY = 'foodsave.cart';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    let active = true;
     AsyncStorage.getItem(KEY)
-      .then((v) => v && setItems(JSON.parse(v)))
-      .catch(() => {});
+      .then((value) => {
+        if (!active || !value) return;
+        const parsed: unknown = JSON.parse(value);
+        if (!Array.isArray(parsed)) throw new Error('Dữ liệu giỏ hàng không hợp lệ');
+        setItems(parsed);
+      })
+      .catch((error: unknown) => {
+        if (active) console.error('Không thể khôi phục giỏ hàng đã lưu', error);
+      })
+      .finally(() => {
+        if (active) setHydrated(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   useEffect(() => {
-    AsyncStorage.setItem(KEY, JSON.stringify(items)).catch(() => {});
-  }, [items]);
+    if (!hydrated) return;
+    AsyncStorage.setItem(KEY, JSON.stringify(items)).catch((error: unknown) => {
+      console.error('Không thể lưu giỏ hàng', error);
+    });
+  }, [hydrated, items]);
 
   const add = useCallback(
     (bag: Bag, qty = 1) => {
