@@ -1,92 +1,159 @@
-import { useState } from 'react';
-import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Image, Pressable, RefreshControl, View } from 'react-native';
+import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorMessage } from '@/api/client';
-import type { Order, OrderStatus } from '@/api/types';
-import { Button, Card, Chip, Loading, Row, Screen, Text } from '@/components/ui';
-import { colors, radius } from '@/theme';
-import { dateVN, money } from '@/utils/format';
+import { Clock, History, PackageCheck, QrCode } from 'lucide-react-native';
+import { api, errorMessage, imageUrl } from '@/api/client';
+import type { Order } from '@/api/types';
+import { Button, Card, IconButton, Loading, Row, Screen, Text } from '@/components/ui';
+import { colors, radius, shadow } from '@/theme';
+import { initials, money, timeVN } from '@/utils/format';
 
-type OrderFilter = 'all' | 'pending' | 'ready' | 'completed' | 'cancelled';
+type OrderTab = 'pending' | 'ready' | 'completed';
 type OrderAction = 'ready' | 'cancel';
 
-const FILTERS: { key: OrderFilter; label: string }[] = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'pending', label: 'Chờ xử lý' },
-  { key: 'ready', label: 'Sẵn sàng' },
-  { key: 'completed', label: 'Hoàn thành' },
-  { key: 'cancelled', label: 'Đã hủy' },
-];
-
-const ORDER_STATUS: Record<OrderStatus, { label: string; color: string; background: string }> = {
-  pending: { label: 'Chờ xử lý', color: colors.warning, background: colors.warningBg },
-  ready: { label: 'Sẵn sàng nhận', color: colors.primary700, background: colors.primary50 },
-  completed: { label: 'Hoàn thành', color: colors.success, background: colors.primary50 },
-  cancelled: { label: 'Đã hủy', color: colors.textSecondary, background: colors.bg },
-};
+function OrderAvatar({ name, avatar }: { name?: string; avatar?: string }) {
+  const uri = imageUrl(avatar);
+  return (
+    <View
+      style={{
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: colors.primary50,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }}
+    >
+      {uri ? (
+        <Image source={{ uri }} style={{ width: 36, height: 36 }} resizeMode="cover" />
+      ) : (
+        <Text variant="captionMedium" color={colors.primary700}>
+          {initials(name)}
+        </Text>
+      )}
+    </View>
+  );
+}
 
 function StoreOrderCard({
   order,
   loadingAction,
   actionDisabled,
+  onOpen,
   onReady,
   onCancel,
+  onScan,
 }: {
   order: Order;
   loadingAction?: OrderAction;
   actionDisabled: boolean;
+  onOpen: () => void;
   onReady: () => void;
   onCancel: () => void;
+  onScan: () => void;
 }) {
-  const status = ORDER_STATUS[order.status];
+  const isNew = order.status === 'pending';
+  const isReady = order.status === 'ready';
+  const isDone = order.status === 'completed';
+
+  const statusPill = isNew
+    ? { label: 'Đơn mới', bg: colors.accent50, color: colors.accent500 }
+    : isReady
+      ? { label: 'Chờ nhận', bg: colors.primary50, color: colors.primary700 }
+      : { label: 'Đã nhận', bg: colors.bg, color: colors.textSecondary };
+
+  const pickupText = isDone
+    ? `Đã nhận lúc ${timeVN(order.completedAt ?? order.createdAt)}`
+    : `Nhận ${order.pickupSlot ?? 'theo khung giờ đã chọn'}`;
+
+  const displayAmount = isDone ? Math.round((order.total ?? 0) * 0.9) : (order.total ?? 0);
+
   return (
-    <Card style={{ gap: 12 }}>
-      <Row between>
-        <Text variant="bodySMedium">Mã đơn {order.code}</Text>
-        <View style={{ borderRadius: radius.pill, backgroundColor: status.background, paddingHorizontal: 10, paddingVertical: 5 }}>
-          <Text variant="captionMedium" color={status.color}>{status.label}</Text>
-        </View>
-      </Row>
-      <View style={{ gap: 4 }}>
-        <Text variant="h3">{order.bag?.title ?? 'Túi bất ngờ'}</Text>
-        <Text variant="bodyS" color={colors.textSecondary}>
-          {order.buyer?.name ?? 'Khách hàng'} · {order.qty} túi
-        </Text>
-      </View>
-      {order.pickupSlot ? (
-        <Row between>
-          <Text variant="bodyS" color={colors.textSecondary}>Giờ nhận</Text>
-          <Text variant="bodySMedium">{order.pickupSlot}</Text>
+    <Card
+      style={{
+        gap: 10,
+        padding: 14,
+        borderWidth: isNew ? 1.5 : 1,
+        borderColor: isNew ? colors.accent500 : colors.border,
+        ...shadow.card,
+      }}
+    >
+      <Pressable
+        onPress={onOpen}
+        style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.78 : 1 })}
+      >
+        <Row gap={10}>
+          <OrderAvatar name={order.buyer?.name} avatar={order.buyer?.avatar} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text variant="bodySMedium" numberOfLines={1}>
+              {order.buyer?.name ?? 'Khách hàng'}
+            </Text>
+            <Text variant="caption" color={colors.textSecondary} numberOfLines={1}>
+              #{order.code} · {order.qty} túi bất ngờ
+            </Text>
+          </View>
+          <View
+            style={{
+              borderRadius: radius.pill,
+              backgroundColor: statusPill.bg,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+            }}
+          >
+            <Text variant="captionMedium" color={statusPill.color}>
+              {statusPill.label}
+            </Text>
+          </View>
         </Row>
-      ) : null}
-      <Row between>
-        <Text variant="bodyS" color={colors.textSecondary}>Ngày đặt</Text>
-        <Text variant="bodySMedium">{dateVN(order.createdAt)}</Text>
-      </Row>
-      <Row between>
-        <Text variant="bodySMedium">Tổng đơn</Text>
-        <Text variant="h3" color={colors.primary700}>{money(order.total)}</Text>
-      </Row>
-      {order.status === 'pending' || order.status === 'ready' ? (
-        <Row gap={8}>
-          {order.status === 'pending' ? (
-            <Button
-              label="Xác nhận đơn"
-              size="S"
-              loading={loadingAction === 'ready'}
-              disabled={actionDisabled}
-              style={{ flex: 1 }}
-              onPress={onReady}
-            />
-          ) : null}
+
+        <Row gap={4}>
+          <Clock size={14} color={colors.textSecondary} strokeWidth={2} />
+          <Text variant="caption" color={colors.textSecondary} numberOfLines={1} style={{ flex: 1 }}>
+            {pickupText}
+          </Text>
+          <Text variant="bodySMedium">{money(displayAmount)}</Text>
+        </Row>
+      </Pressable>
+
+      {isNew ? (
+        <Row gap={10}>
           <Button
-            label="Hủy đơn"
+            label="Từ chối"
             size="S"
-            variant="danger"
+            variant="secondary"
             loading={loadingAction === 'cancel'}
             disabled={actionDisabled}
             style={{ flex: 1 }}
             onPress={onCancel}
+          />
+          <Button
+            label="Xác nhận đơn"
+            size="S"
+            loading={loadingAction === 'ready'}
+            disabled={actionDisabled}
+            style={{ flex: 1 }}
+            onPress={onReady}
+          />
+        </Row>
+      ) : null}
+
+      {isReady ? (
+        <Row gap={10}>
+          <Button
+            label="Chi tiết"
+            size="S"
+            variant="secondary"
+            style={{ flex: 1 }}
+            onPress={onOpen}
+          />
+          <Button
+            label="Quét mã QR"
+            size="S"
+            icon={QrCode}
+            style={{ flex: 1 }}
+            onPress={onScan}
           />
         </Row>
       ) : null}
@@ -95,15 +162,21 @@ function StoreOrderCard({
 }
 
 export default function StoreOrders() {
-  const [filter, setFilter] = useState<OrderFilter>('all');
+  const [tab, setTab] = useState<OrderTab>('pending');
   const [pendingActions, setPendingActions] = useState<Record<string, OrderAction>>({});
   const queryClient = useQueryClient();
+
   const ordersQuery = useQuery({
-    queryKey: ['store-orders', filter],
-    queryFn: async () => (
-      await api.get<Order[]>('/orders', { params: filter === 'all' ? undefined : { status: filter } })
-    ).data,
+    queryKey: ['store-orders'],
+    queryFn: async () => (await api.get<Order[]>('/orders')).data,
   });
+
+  const allOrders = ordersQuery.data ?? [];
+  const pendingOrders = useMemo(() => allOrders.filter((o) => o.status === 'pending'), [allOrders]);
+  const readyOrders = useMemo(() => allOrders.filter((o) => o.status === 'ready'), [allOrders]);
+  const completedOrders = useMemo(() => allOrders.filter((o) => o.status === 'completed'), [allOrders]);
+
+  const list = tab === 'pending' ? pendingOrders : tab === 'ready' ? readyOrders : completedOrders;
 
   const orderMutation = useMutation({
     mutationFn: async ({ orderId, action }: { orderId: string; action: OrderAction }) => {
@@ -129,16 +202,35 @@ export default function StoreOrders() {
   });
 
   const confirmCancel = (order: Order) => {
-    Alert.alert('Hủy đơn hàng?', `Xác nhận hủy đơn ${order.code}?`, [
+    Alert.alert('Từ chối đơn hàng?', `Đơn #${order.code} sẽ bị hủy và hoàn lại số lượng túi.`, [
       { text: 'Quay lại', style: 'cancel' },
-      { text: 'Hủy đơn', style: 'destructive', onPress: () => orderMutation.mutate({ orderId: order._id, action: 'cancel' }) },
+      {
+        text: 'Từ chối',
+        style: 'destructive',
+        onPress: () => orderMutation.mutate({ orderId: order._id, action: 'cancel' }),
+      },
     ]);
   };
 
+  const tabs: { key: OrderTab; label: string }[] = [
+    { key: 'pending', label: `Mới (${pendingOrders.length})` },
+    { key: 'ready', label: `Chờ nhận (${readyOrders.length})` },
+    { key: 'completed', label: 'Đã nhận' },
+  ];
+
+  const emptyCopy =
+    tab === 'pending'
+      ? { title: 'Chưa có đơn hàng mới', desc: 'Đơn khách mới đặt sẽ xuất hiện tại đây để bạn xác nhận.' }
+      : tab === 'ready'
+        ? { title: 'Chưa có đơn chờ nhận', desc: 'Các đơn đã xác nhận sẽ nằm ở đây chờ khách đến quét mã QR.' }
+        : { title: 'Chưa có đơn đã nhận', desc: 'Đơn đã giao thành công cho khách sẽ hiển thị tại đây.' };
+
   return (
     <Screen
+      bg={colors.bg}
+      edges={['top']}
       scroll
-      contentStyle={{ paddingTop: 16, paddingBottom: 24, gap: 16 }}
+      contentStyle={{ paddingTop: 8, paddingBottom: 24, gap: 14 }}
       refreshControl={
         <RefreshControl
           refreshing={ordersQuery.isRefetching}
@@ -148,45 +240,135 @@ export default function StoreOrders() {
         />
       }
     >
-      <View style={{ gap: 4 }}>
+      <Row between>
         <Text variant="h1">Đơn hàng</Text>
-        <Text variant="bodyS" color={colors.textSecondary}>Theo dõi và xử lý đơn hàng của cửa hàng.</Text>
+        <Row gap={4}>
+          <IconButton
+            icon={QrCode}
+            size={22}
+            color={colors.primary700}
+            bg={colors.primary50}
+            onPress={() => router.push('/store/order-scan')}
+          />
+          <IconButton
+            icon={History}
+            size={22}
+            color={colors.text}
+            bg={colors.surface}
+            style={{ borderWidth: 1, borderColor: colors.border }}
+            onPress={() => router.push('/store/order-history')}
+          />
+        </Row>
+      </Row>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+        }}
+      >
+        {tabs.map((item) => {
+          const active = tab === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => setTab(item.key)}
+              style={{ flex: 1, alignItems: 'center', paddingTop: 12, gap: 10 }}
+            >
+              <Text
+                variant={active ? 'bodySMedium' : 'bodyS'}
+                color={active ? colors.primary500 : colors.textSecondary}
+                numberOfLines={1}
+              >
+                {item.label}
+              </Text>
+              <View
+                style={{
+                  height: 3,
+                  width: '100%',
+                  borderRadius: 2,
+                  backgroundColor: active ? colors.primary500 : 'transparent',
+                }}
+              />
+            </Pressable>
+          );
+        })}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {FILTERS.map((item) => (
-          <Chip key={item.key} label={item.label} selected={filter === item.key} onPress={() => setFilter(item.key)} />
-        ))}
-      </ScrollView>
-
-      {ordersQuery.isLoading ? <Loading style={{ minHeight: 180 }} /> : null}
-      {ordersQuery.isError ? (
-        <Card style={{ alignItems: 'center', gap: 12 }}>
-          <Text variant="bodyS" color={colors.error} center>{errorMessage(ordersQuery.error)}</Text>
-          <Button label="Thử lại" size="S" variant="secondary" onPress={() => ordersQuery.refetch()} />
-        </Card>
-      ) : null}
-      {ordersQuery.data?.length === 0 ? (
-        <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 28 }}>
-          <Text variant="h3">Chưa có đơn hàng</Text>
-          <Text variant="bodyS" color={colors.textSecondary} center>
-            Đơn hàng thuộc trạng thái này sẽ xuất hiện ở đây.
+      {tab === 'pending' ? (
+        <Row
+          gap={8}
+          style={{
+            backgroundColor: colors.accent50,
+            borderRadius: radius.md,
+            padding: 10,
+          }}
+        >
+          <Clock size={19} color={colors.accent500} strokeWidth={2} />
+          <Text variant="captionMedium" color={colors.text} style={{ flex: 1 }}>
+            Xác nhận đơn trong 10 phút để giữ tỷ lệ phản hồi tốt
           </Text>
+        </Row>
+      ) : null}
+
+      {ordersQuery.isLoading ? <Loading style={{ minHeight: 200 }} /> : null}
+
+      {ordersQuery.isError ? (
+        <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+          <Text variant="bodyS" color={colors.error} center>
+            {errorMessage(ordersQuery.error)}
+          </Text>
+          <Button label="Thử lại" size="S" variant="secondary" full={false} onPress={() => ordersQuery.refetch()} />
         </Card>
       ) : null}
-      {ordersQuery.data?.map((order) => {
-        const loadingAction = pendingActions[order._id];
-        return (
-          <StoreOrderCard
-            key={order._id}
-            order={order}
-            loadingAction={loadingAction}
-            actionDisabled={!!loadingAction}
-            onReady={() => orderMutation.mutate({ orderId: order._id, action: 'ready' })}
-            onCancel={() => confirmCancel(order)}
-          />
-        );
-      })}
+
+      {!ordersQuery.isLoading && !ordersQuery.isError && list.length === 0 ? (
+        <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 28 }}>
+          <PackageCheck size={28} color={colors.primary500} />
+          <Text variant="h3" center>{emptyCopy.title}</Text>
+          <Text variant="bodyS" color={colors.textSecondary} center>
+            {emptyCopy.desc}
+          </Text>
+          {tab === 'completed' ? (
+            <Button
+              label="Xem lịch sử đơn"
+              size="S"
+              variant="secondary"
+              full={false}
+              onPress={() => router.push('/store/order-history')}
+            />
+          ) : null}
+        </Card>
+      ) : null}
+
+      {!ordersQuery.isLoading && !ordersQuery.isError && list.length > 0 ? (
+        <View style={{ gap: 14 }}>
+          {list.map((order) => {
+            const loadingAction = pendingActions[order._id];
+            return (
+              <StoreOrderCard
+                key={order._id}
+                order={order}
+                loadingAction={loadingAction}
+                actionDisabled={!!loadingAction}
+                onOpen={() => router.push({ pathname: '/store/order-detail', params: { id: order._id } })}
+                onReady={() => orderMutation.mutate({ orderId: order._id, action: 'ready' })}
+                onCancel={() => confirmCancel(order)}
+                onScan={() => router.push({ pathname: '/store/order-scan', params: { orderId: order._id } })}
+              />
+            );
+          })}
+          {tab === 'completed' ? (
+            <Button
+              label="Xem toàn bộ lịch sử đơn"
+              variant="secondary"
+              size="S"
+              onPress={() => router.push('/store/order-history')}
+            />
+          ) : null}
+        </View>
+      ) : null}
     </Screen>
   );
 }

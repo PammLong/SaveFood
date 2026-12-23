@@ -71,6 +71,7 @@ export interface StoreRecentOrder {
   total?: number;
   status: OrderStatus;
   createdAt: string;
+  pickupSlot?: string;
   buyer?: Pick<User, '_id' | 'name' | 'avatar'>;
   bag?: Pick<Bag, '_id' | 'title' | 'image'>;
 }

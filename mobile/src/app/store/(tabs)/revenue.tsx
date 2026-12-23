@@ -1,110 +1,153 @@
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { Pressable, RefreshControl, View } from 'react-native';
+import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import {
+  BarChart3,
+  ChevronRight,
+  CircleDollarSign,
+  ShoppingBag,
+  Star,
+} from 'lucide-react-native';
 import { api, errorMessage } from '@/api/client';
-import type { StoreRevenue, StoreWithdrawal } from '@/api/types';
-import { Button, Card, Chip, Input, Loading, Row, Screen, Text } from '@/components/ui';
-import { colors, radius } from '@/theme';
-import { dateVN, money } from '@/utils/format';
+import type { Review, StoreRevenue, StoreWithdrawal } from '@/api/types';
+import { Button, Card, Chip, Loading, Row, Screen, Text } from '@/components/ui';
+import { colors, fonts, radius, shadow } from '@/theme';
+import { money } from '@/utils/format';
 
-const RANGE_OPTIONS = [7, 30, 90] as const;
+type PeriodKey = 'week' | 'month' | 'year';
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
-  return (
-    <Card style={{ flex: 1, gap: 4 }}>
-      <Text variant="caption" color={colors.textSecondary}>{label}</Text>
-      <Text variant="h3" color={colors.primary700}>{value}</Text>
-    </Card>
-  );
+const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+
+function weekdayIndex(isoDate: string) {
+  const day = new Date(isoDate).getDay();
+  return day === 0 ? 6 : day - 1;
 }
 
-function WithdrawalCard({ withdrawal }: { withdrawal: StoreWithdrawal }) {
-  const completed = withdrawal.status === 'completed';
-  const rejected = withdrawal.status === 'rejected';
-  const statusColor = completed ? colors.success : rejected ? colors.error : colors.warning;
-  const statusLabel = completed ? 'Hoàn tất' : rejected ? 'Từ chối' : 'Đang xử lý';
-  return (
-    <Card style={{ gap: 8 }}>
-      <Row between>
-        <Text variant="bodySMedium">{money(withdrawal.amount)}</Text>
-        <Text variant="captionMedium" color={statusColor}>{statusLabel}</Text>
-      </Row>
-      {withdrawal.bank ? <Text variant="caption" color={colors.textSecondary}>{withdrawal.bank}</Text> : null}
-      <Text variant="caption" color={colors.textSecondary}>{dateVN(withdrawal.createdAt)}</Text>
-    </Card>
-  );
-}
+export default function StoreRevenueScreen() {
+  const currentMonth = new Date().getMonth() + 1;
+  const [period, setPeriod] = useState<PeriodKey>('month');
 
-export default function StoreRevenue() {
-  const [days, setDays] = useState<number>(7);
-  const [withdrawalOpen, setWithdrawalOpen] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [bank, setBank] = useState('');
-  const [amountError, setAmountError] = useState<string>();
-  const [bankError, setBankError] = useState<string>();
-  const queryClient = useQueryClient();
+  const days = period === 'week' ? 7 : period === 'month' ? 30 : 365;
+  const fetchDays = period === 'year' ? 365 : days * 2;
 
   const revenueQuery = useQuery({
-    queryKey: ['store-revenue', days],
-    queryFn: async () => (await api.get<StoreRevenue>('/stores/mine/revenue', { params: { days } })).data,
+    queryKey: ['store-revenue', fetchDays],
+    queryFn: async () =>
+      (await api.get<StoreRevenue>('/stores/mine/revenue', { params: { days: fetchDays } })).data,
   });
+
+  const reviewsQuery = useQuery({
+    queryKey: ['store-reviews'],
+    queryFn: async () => (await api.get<Review[]>('/stores/mine/reviews')).data,
+  });
+
   const withdrawalsQuery = useQuery({
     queryKey: ['store-withdrawals'],
     queryFn: async () => (await api.get<StoreWithdrawal[]>('/stores/mine/withdrawals')).data,
   });
-  const withdrawalMutation = useMutation({
-    mutationFn: async (request: { amount: number; bank: string }) => {
-      await api.post('/stores/mine/withdrawals', request);
-    },
-    onSuccess: async () => {
-      setWithdrawalOpen(false);
-      setAmount('');
-      setBank('');
-      setAmountError(undefined);
-      setBankError(undefined);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['store-withdrawals'] }),
-        queryClient.invalidateQueries({ queryKey: ['store-revenue'] }),
-        queryClient.invalidateQueries({ queryKey: ['store-dashboard'] }),
-      ]);
-      Alert.alert('Đã gửi yêu cầu', 'Yêu cầu rút tiền của bạn đã được ghi nhận.');
-    },
-    onError: (error) => Alert.alert('Không thể rút tiền', errorMessage(error)),
-  });
+
+  const metrics = useMemo(() => {
+    const allDays = revenueQuery.data?.days ?? [];
+    if (period === 'year') {
+      const revenue = revenueQuery.data?.total ?? 0;
+      const orders = revenueQuery.data?.orders ?? 0;
+      const bags = revenueQuery.data?.bags ?? 0;
+      return {
+        revenue,
+        prevRevenue: 0,
+        orders,
+        bags,
+        prevBags: 0,
+        activeDays: allDays,
+      };
+    }
+
+    const splitIndex = Math.max(0, allDays.length - days);
+    const prevDays = allDays.slice(0, splitIndex);
+    const activeDays = allDays.slice(splitIndex);
+
+    const revenue = activeDays.reduce((s, d) => s + (d.revenue ?? 0), 0);
+    const prevRevenue = prevDays.reduce((s, d) => s + (d.revenue ?? 0), 0);
+    const orders = activeDays.reduce((s, d) => s + (d.orders ?? 0), 0);
+    const prevOrders = prevDays.reduce((s, d) => s + (d.orders ?? 0), 0);
+    const totalBags = revenueQuery.data?.bags ?? 0;
+    const totalOrders = revenueQuery.data?.orders ?? 0;
+    const avgBagsPerOrder = totalOrders > 0 ? totalBags / totalOrders : 1;
+
+    return {
+      revenue,
+      prevRevenue,
+      orders,
+      bags: Math.round(orders * avgBagsPerOrder),
+      prevBags: Math.round(prevOrders * avgBagsPerOrder),
+      activeDays,
+    };
+  }, [revenueQuery.data, period, days]);
+
+  const weekdayBars = useMemo(() => {
+    const totals = [0, 0, 0, 0, 0, 0, 0];
+    for (const day of metrics.activeDays) {
+      totals[weekdayIndex(day.date)] += day.revenue ?? 0;
+    }
+    const maxVal = Math.max(...totals, 1);
+    const peakIndex = totals.indexOf(Math.max(...totals));
+    return totals.map((val, i) => ({
+      label: WEEKDAYS[i],
+      value: val,
+      height: val > 0 ? Math.max(12, Math.round((val / maxVal) * 64)) : 12,
+      isPeak: val > 0 && i === peakIndex,
+    }));
+  }, [metrics.activeDays]);
 
   const balance = revenueQuery.data?.balance ?? 0;
-  const amountValue = Number(amount);
-  const refreshing = revenueQuery.isRefetching || withdrawalsQuery.isRefetching;
-  const refresh = () => Promise.all([revenueQuery.refetch(), withdrawalsQuery.refetch()]);
+  const avgOrderValue = metrics.orders > 0 ? Math.round(metrics.revenue / metrics.orders) : 0;
+  const revenueDelta =
+    metrics.prevRevenue > 0
+      ? Math.round(((metrics.revenue - metrics.prevRevenue) / metrics.prevRevenue) * 100)
+      : null;
+  const bagsDelta =
+    metrics.prevBags > 0
+      ? Math.round(((metrics.bags - metrics.prevBags) / metrics.prevBags) * 100)
+      : null;
 
-  const submitWithdrawal = () => {
-    let valid = true;
-    if (!Number.isFinite(amountValue) || amountValue <= 0) {
-      setAmountError('Số tiền phải lớn hơn 0.');
-      valid = false;
-    } else if (amountValue > balance) {
-      setAmountError('Số tiền vượt quá số dư hiện có.');
-      valid = false;
-    } else {
-      setAmountError(undefined);
-    }
-    if (!bank.trim()) {
-      setBankError('Vui lòng nhập thông tin tài khoản nhận tiền.');
-      valid = false;
-    } else {
-      setBankError(undefined);
-    }
-    if (valid) withdrawalMutation.mutate({ amount: amountValue, bank: bank.trim() });
-  };
+  const unrepliedCount = (reviewsQuery.data ?? []).filter((r) => !r.reply).length;
 
-  const chartDays = revenueQuery.data?.days ?? [];
-  const maxRevenue = Math.max(...chartDays.map((day) => day.revenue), 1);
+  const periodOptions: { key: PeriodKey; label: string }[] = [
+    { key: 'week', label: 'Tuần' },
+    { key: 'month', label: `Tháng ${currentMonth}` },
+    { key: 'year', label: 'Năm' },
+  ];
+
+  const heroSubtitle =
+    period === 'week'
+      ? 'Doanh thu tuần này'
+      : period === 'month'
+        ? `Doanh thu tháng ${currentMonth}`
+        : 'Doanh thu năm nay';
+
+  const compareLabel =
+    period === 'week' ? 'tuần trước' : `tháng ${currentMonth === 1 ? 12 : currentMonth - 1}`;
+
+  const soldLabel =
+    period === 'week'
+      ? 'Đã bán tuần này'
+      : period === 'month'
+        ? 'Đã bán tháng này'
+        : 'Đã bán năm nay';
+
+  const refreshing =
+    revenueQuery.isRefetching || reviewsQuery.isRefetching || withdrawalsQuery.isRefetching;
+  const refresh = () =>
+    Promise.all([revenueQuery.refetch(), reviewsQuery.refetch(), withdrawalsQuery.refetch()]);
 
   return (
     <>
       <Screen
+        bg={colors.bg}
+        edges={['top']}
         scroll
-        contentStyle={{ paddingTop: 16, paddingBottom: 24, gap: 16 }}
+        contentStyle={{ paddingTop: 8, paddingBottom: 24, gap: 14 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -114,169 +157,270 @@ export default function StoreRevenue() {
           />
         }
       >
-        <View style={{ gap: 4 }}>
-          <Text variant="h1">Doanh thu</Text>
-          <Text variant="bodyS" color={colors.textSecondary}>Theo dõi kết quả kinh doanh và số dư cửa hàng.</Text>
-        </View>
+        <Text variant="h1">Doanh thu</Text>
 
         <Row gap={8}>
-          {RANGE_OPTIONS.map((range) => (
+          {periodOptions.map((item) => (
             <Chip
-              key={range}
-              label={`${range} ngày`}
-              selected={days === range}
-              onPress={() => setDays(range)}
+              key={item.key}
+              label={item.label}
+              selected={period === item.key}
+              onPress={() => setPeriod(item.key)}
             />
           ))}
         </Row>
 
-        {revenueQuery.isLoading || withdrawalsQuery.isLoading ? <Loading style={{ minHeight: 180 }} /> : null}
+        {revenueQuery.isLoading ? <Loading style={{ minHeight: 220 }} /> : null}
+
         {revenueQuery.isError ? (
-          <Card style={{ alignItems: 'center', gap: 12 }}>
-            <Text color={colors.error} center>{errorMessage(revenueQuery.error)}</Text>
-            <Button label="Thử lại" size="S" variant="secondary" onPress={() => revenueQuery.refetch()} />
+          <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+            <Text variant="bodyS" color={colors.error} center>
+              {errorMessage(revenueQuery.error)}
+            </Text>
+            <Button label="Thử lại" size="S" variant="secondary" full={false} onPress={refresh} />
           </Card>
         ) : null}
 
         {revenueQuery.data ? (
           <>
-            <Row gap={12}>
-              <SummaryCard label="Doanh thu" value={money(revenueQuery.data.total)} />
-              <SummaryCard label="Đơn hoàn tất" value={`${revenueQuery.data.orders}`} />
-            </Row>
-            <Row gap={12}>
-              <SummaryCard label="Túi đã bán" value={`${revenueQuery.data.bags}`} />
-              <SummaryCard label="Tỷ lệ hủy" value={`${Math.round(revenueQuery.data.cancelRate * 100)}%`} />
-            </Row>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Xem thống kê chi tiết"
+              onPress={() => router.push('/store/analytics')}
+              style={({ pressed }) => ({
+                backgroundColor: colors.primary500,
+                borderRadius: radius.xl,
+                padding: 18,
+                gap: 4,
+                opacity: pressed ? 0.94 : 1,
+              })}
+            >
+              <Text variant="bodyS" color={colors.onPrimary} style={{ opacity: 0.85 }}>
+                {heroSubtitle}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: 34,
+                  lineHeight: 42,
+                }}
+                color={colors.onPrimary}
+              >
+                {money(metrics.revenue)}
+              </Text>
 
-            <Card style={{ gap: 12 }}>
-              <Row between>
-                <View style={{ gap: 4 }}>
-                  <Text variant="caption" color={colors.textSecondary}>Số dư khả dụng</Text>
-                  <Text variant="h2" color={colors.primary700}>{money(balance)}</Text>
-                </View>
-                <Button
-                  label="Rút tiền"
-                  size="S"
-                  disabled={balance <= 0}
-                  onPress={() => setWithdrawalOpen(true)}
-                />
-              </Row>
-            </Card>
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  backgroundColor: 'rgba(255,255,255,0.2)',
+                  borderRadius: radius.pill,
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                }}
+              >
+                <Text variant="captionMedium" color={colors.onPrimary}>
+                  {revenueDelta !== null
+                    ? `${revenueDelta >= 0 ? '▲' : '▼'} ${Math.abs(revenueDelta)}% so với ${compareLabel}`
+                    : 'Chạm để xem thống kê chi tiết ›'}
+                </Text>
+              </View>
 
-            <Card style={{ gap: 12 }}>
-              <Text variant="h3">Doanh thu từng ngày</Text>
-              {chartDays.length === 0 ? (
-                <Text variant="bodyS" color={colors.textSecondary}>Chưa có dữ liệu trong khoảng thời gian này.</Text>
-              ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 8 }}>
-                    {chartDays.map((day) => (
-                      <View key={day.date} style={{ width: 42, alignItems: 'center', gap: 6 }}>
-                        <Text variant="caption" color={colors.textSecondary}>{money(day.revenue)}</Text>
-                        <View
-                          style={{
-                            width: 22,
-                            height: Math.max(4, (day.revenue / maxRevenue) * 96),
-                            borderRadius: radius.sm,
-                            backgroundColor: colors.primary500,
-                          }}
-                        />
-                        <Text variant="caption" color={colors.textSecondary}>{dateVN(day.date).slice(0, 5)}</Text>
-                        <Text variant="caption" color={colors.textTertiary}>{day.orders} đơn</Text>
-                      </View>
-                    ))}
+              <View style={{ height: 10 }} />
+
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 90 }}>
+                {weekdayBars.map((bar) => (
+                  <View key={bar.label} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                    <View
+                      style={{
+                        width: '100%',
+                        height: bar.height,
+                        borderRadius: 5,
+                        backgroundColor: bar.isPeak ? colors.surface : 'rgba(255,255,255,0.45)',
+                      }}
+                    />
+                    <Text variant="caption" color={colors.onPrimary} style={{ opacity: 0.85 }}>
+                      {bar.label}
+                    </Text>
                   </View>
-                </ScrollView>
-              )}
+                ))}
+              </View>
+            </Pressable>
+
+            <Row gap={14}>
+              <Card
+                style={{
+                  flex: 1,
+                  padding: 14,
+                  gap: 6,
+                  borderWidth: 0,
+                  ...shadow.card,
+                }}
+              >
+                <Row between>
+                  <View
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 10,
+                      backgroundColor: colors.primary50,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <ShoppingBag size={18} color={colors.primary500} strokeWidth={2} />
+                  </View>
+                  {bagsDelta !== null ? (
+                    <View
+                      style={{
+                        borderRadius: radius.pill,
+                        backgroundColor: bagsDelta >= 0 ? colors.primary50 : colors.errorBg,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                      }}
+                    >
+                      <Text
+                        variant="captionMedium"
+                        color={bagsDelta >= 0 ? colors.primary500 : colors.error}
+                      >
+                        {bagsDelta >= 0 ? `+${bagsDelta}%` : `${bagsDelta}%`}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Row>
+                <Text variant="h2">{metrics.bags} túi</Text>
+                <Text variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                  {soldLabel}
+                </Text>
+              </Card>
+
+              <Card
+                style={{
+                  flex: 1,
+                  padding: 14,
+                  gap: 6,
+                  borderWidth: 0,
+                  ...shadow.card,
+                }}
+              >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    backgroundColor: colors.accent50,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <CircleDollarSign size={18} color={colors.accent500} strokeWidth={2} />
+                </View>
+                <Text variant="h2" numberOfLines={1} adjustsFontSizeToFit>
+                  {money(avgOrderValue)}
+                </Text>
+                <Text variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                  Giá trị TB / đơn
+                </Text>
+              </Card>
+            </Row>
+
+            <Card
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                padding: 14,
+                borderWidth: 0,
+                ...shadow.card,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text variant="caption" color={colors.textSecondary}>
+                  Số dư có thể rút
+                </Text>
+                <Text variant="h3">{money(balance)}</Text>
+              </View>
+              <Button
+                label="Rút tiền"
+                size="S"
+                full={false}
+                style={{ minWidth: 140 }}
+                onPress={() => router.push('/store/withdraw')}
+              />
             </Card>
 
-            <View style={{ gap: 12 }}>
-              <Text variant="h3">Túi bán chạy</Text>
-              {revenueQuery.data.topBags.length === 0 ? (
-                <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
-                  <Text variant="bodyS" color={colors.textSecondary}>Chưa có túi nào được bán trong khoảng này.</Text>
-                </Card>
-              ) : revenueQuery.data.topBags.map((bag, index) => (
-                <Card key={`${bag.title}-${index}`} style={{ gap: 8 }}>
-                  <Row between>
-                    <Text variant="bodySMedium" style={{ flex: 1 }}>{bag.title}</Text>
-                    <Text variant="captionMedium" color={colors.primary700}>{bag.qty} túi</Text>
-                  </Row>
-                  <Text variant="bodyS" color={colors.textSecondary}>{money(bag.revenue)} doanh thu</Text>
-                </Card>
-              ))}
-            </View>
-          </>
-        ) : null}
+            <Card style={{ padding: 0, borderWidth: 0, overflow: 'hidden', ...shadow.card }}>
+              <Pressable
+                onPress={() => router.push('/store/analytics')}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 14,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.border,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    backgroundColor: colors.primary50,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <BarChart3 size={18} color={colors.primary500} strokeWidth={2} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodySMedium">Thống kê chi tiết</Text>
+                  <Text variant="caption" color={colors.textSecondary}>
+                    Khung giờ cao điểm, túi bán chạy & khách quay lại
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.textTertiary} />
+              </Pressable>
 
-        {withdrawalsQuery.isError ? (
-          <Card style={{ gap: 10 }}>
-            <Text variant="bodySMedium">Không tải được lịch sử rút tiền</Text>
-            <Text variant="caption" color={colors.error}>{errorMessage(withdrawalsQuery.error)}</Text>
-            <Button label="Thử lại" size="S" variant="secondary" onPress={() => withdrawalsQuery.refetch()} />
-          </Card>
-        ) : null}
-        {withdrawalsQuery.data ? (
-          <View style={{ gap: 12 }}>
-            <Text variant="h3">Lịch sử rút tiền</Text>
-            {withdrawalsQuery.data.length === 0 ? (
-              <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
-                <Text variant="bodyS" color={colors.textSecondary}>Bạn chưa có yêu cầu rút tiền nào.</Text>
-              </Card>
-            ) : withdrawalsQuery.data.map((withdrawal) => (
-              <WithdrawalCard key={withdrawal._id} withdrawal={withdrawal} />
-            ))}
-          </View>
+              <Pressable
+                onPress={() => router.push('/store/reviews')}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 14,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    backgroundColor: colors.accent50,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Star size={18} color={colors.warning} fill={colors.warning} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodySMedium">Đánh giá từ khách</Text>
+                  <Text variant="caption" color={colors.textSecondary}>
+                    {unrepliedCount > 0
+                      ? `${unrepliedCount} đánh giá chưa phản hồi`
+                      : `${reviewsQuery.data?.length ?? 0} đánh giá`}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.textTertiary} />
+              </Pressable>
+            </Card>
+          </>
         ) : null}
       </Screen>
 
-      <Modal visible={withdrawalOpen} transparent animationType="fade" onRequestClose={() => setWithdrawalOpen(false)}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: colors.overlay }}
-        >
-          <Card style={{ gap: 16 }}>
-            <View style={{ gap: 4 }}>
-              <Text variant="h3">Yêu cầu rút tiền</Text>
-              <Text variant="bodyS" color={colors.textSecondary}>Số dư hiện có: {money(balance)}</Text>
-            </View>
-            <Input
-              label="Số tiền cần rút"
-              value={amount}
-              onChangeText={(value) => {
-                setAmount(value.replace(/[^\d]/g, ''));
-                setAmountError(undefined);
-              }}
-              keyboardType="number-pad"
-              placeholder="Nhập số tiền"
-              error={amountError}
-            />
-            <Input
-              label="Ngân hàng / tài khoản nhận"
-              value={bank}
-              onChangeText={(value) => {
-                setBank(value);
-                setBankError(undefined);
-              }}
-              placeholder="Ví dụ: Vietcombank •••• 1234"
-              error={bankError}
-            />
-            <Button
-              label="Gửi yêu cầu"
-              loading={withdrawalMutation.isPending}
-              onPress={submitWithdrawal}
-            />
-            <Pressable
-              disabled={withdrawalMutation.isPending}
-              onPress={() => setWithdrawalOpen(false)}
-              style={{ alignItems: 'center', paddingVertical: 4 }}
-            >
-              <Text variant="bodySMedium" color={colors.textSecondary}>Để sau</Text>
-            </Pressable>
-          </Card>
-        </KeyboardAvoidingView>
-      </Modal>
     </>
   );
 }
