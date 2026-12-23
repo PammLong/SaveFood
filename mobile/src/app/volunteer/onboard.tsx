@@ -2,23 +2,27 @@ import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { HeartHandshake } from 'lucide-react-native';
 import { api, errorMessage } from '@/api/client';
 import type { User } from '@/api/types';
-import { Button, Input, Loading, Screen, Text, TopAppBar } from '@/components/ui';
+import { Button, Checkbox, Chip, Footer, Input, Loading, Row, Screen, Text, TopAppBar } from '@/components/ui';
 import { useAuth } from '@/context/auth';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
-type VolunteerProfileForm = {
-  name: string;
-  phone: string;
-  vehicle: string;
-  area: string;
-};
+const AREAS = ['Hải Châu', 'Thanh Khê', 'Sơn Trà', 'Cẩm Lệ'];
+const VEHICLES = ['Xe máy', 'Xe đạp', 'Đi bộ'];
+const AVAILABILITY = ['Tối T2–T6', 'Cuối tuần', 'Sáng sớm'];
+type VolunteerProfileForm = Pick<User, 'name' | 'phone' | 'vehicle' | 'area'>;
+type ContactForm = { name: string; phone: string };
 
 export default function VolunteerOnboard() {
   const { user, ready, refresh } = useAuth();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<VolunteerProfileForm>({ name: '', phone: '', vehicle: '', area: '' });
+  const [form, setForm] = useState<ContactForm>({ name: '', phone: '' });
+  const [areas, setAreas] = useState<string[]>(['Hải Châu', 'Sơn Trà']);
+  const [vehicle, setVehicle] = useState('Xe máy');
+  const [availability, setAvailability] = useState<string[]>(['Tối T2–T6', 'Cuối tuần']);
+  const [commitment, setCommitment] = useState(false);
   const [formError, setFormError] = useState<string>();
 
   useEffect(() => {
@@ -26,46 +30,58 @@ export default function VolunteerOnboard() {
     setForm({
       name: user.name ?? '',
       phone: user.phone ?? '',
-      vehicle: user.vehicle ?? '',
-      area: user.area ?? '',
     });
+    const savedAreas = AREAS.filter((area) => user.area?.includes(area));
+    if (savedAreas.length) setAreas(savedAreas);
+    if (VEHICLES.includes(user.vehicle ?? '')) setVehicle(user.vehicle ?? 'Xe máy');
   }, [user]);
 
   const profileMutation = useMutation({
     mutationFn: async (body: VolunteerProfileForm) =>
       (await api.patch<{ user: User }>('/users/me', body)).data.user,
     onSuccess: async () => {
+      let refreshError: string | undefined;
       try {
         await refresh();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['volunteer-tasks'] }),
-          queryClient.invalidateQueries({ queryKey: ['volunteer-task-stats'] }),
-        ]);
-        router.replace('/volunteer/tasks');
       } catch (error) {
-        Alert.alert(
-          'Đã lưu hồ sơ',
-          `Không thể làm mới thông tin tài khoản. Vui lòng thử lại. ${errorMessage(error)}`,
-        );
+        refreshError = errorMessage(error);
       }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['volunteer-tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['volunteer-task-stats'] }),
+      ]);
+      router.replace('/volunteer/tasks');
+      if (refreshError) Alert.alert('Đã lưu hồ sơ', `Không thể làm mới thông tin tài khoản. ${refreshError}`);
     },
     onError: (error) => Alert.alert('Không thể cập nhật hồ sơ', errorMessage(error)),
   });
 
-  const setField = (field: keyof VolunteerProfileForm) => (value: string) => {
+  const setField = (field: keyof ContactForm) => (value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
+    setFormError(undefined);
+  };
+
+  const toggleArea = (area: string) => {
+    setAreas((current) => current.includes(area) ? current.filter((value) => value !== area) : [...current, area]);
+    setFormError(undefined);
+  };
+  const toggleAvailability = (time: string) => {
+    setAvailability((current) => current.includes(time) ? current.filter((value) => value !== time) : [...current, time]);
     setFormError(undefined);
   };
 
   const submit = () => {
     if (form.name.trim().length < 2) return setFormError('Vui lòng nhập họ tên hợp lệ.');
-    if (!form.vehicle.trim()) return setFormError('Vui lòng cho biết phương tiện di chuyển.');
-    if (!form.area.trim()) return setFormError('Vui lòng nhập khu vực bạn có thể hỗ trợ.');
+    if (!/^0\d{9}$/.test(form.phone.replace(/\s/g, ''))) return setFormError('Số điện thoại gồm 10 số, bắt đầu bằng 0.');
+    if (!vehicle) return setFormError('Vui lòng chọn phương tiện di chuyển.');
+    if (!areas.length) return setFormError('Vui lòng chọn ít nhất một khu vực hoạt động.');
+    if (!availability.length) return setFormError('Vui lòng chọn ít nhất một khung thời gian rảnh.');
+    if (!commitment) return setFormError('Vui lòng xác nhận cam kết vệ sinh thực phẩm.');
     profileMutation.mutate({
       name: form.name.trim(),
-      phone: form.phone.trim(),
-      vehicle: form.vehicle.trim(),
-      area: form.area.trim(),
+      phone: form.phone.replace(/\s/g, ''),
+      vehicle,
+      area: areas.join(', '),
     });
   };
 
@@ -84,14 +100,21 @@ export default function VolunteerOnboard() {
       <Screen
         header={<TopAppBar title="Đăng ký tình nguyện viên" />}
         scroll
-        contentStyle={{ paddingTop: 12, paddingBottom: 24, gap: 16 }}
+        contentStyle={{ paddingTop: 4, paddingBottom: 16, gap: 12 }}
+        footer={
+          <Footer>
+            <Button label="Đăng ký" loading={profileMutation.isPending} onPress={submit} />
+          </Footer>
+        }
       >
-        <View style={{ gap: 6 }}>
-          <Text variant="h1">Cùng FoodSave sẻ chia</Text>
-          <Text variant="bodyS" color={colors.textSecondary}>
-            Cập nhật thông tin để chúng tôi kết nối bạn với các nhiệm vụ phù hợp.
+        <Row gap={12} style={{ padding: 14, borderRadius: radius.lg, backgroundColor: colors.accent50 }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent500, alignItems: 'center', justifyContent: 'center' }}>
+            <HeartHandshake size={24} color={colors.onPrimary} />
+          </View>
+          <Text variant="bodyS" style={{ flex: 1 }}>
+            Mỗi chuyến giao giúp hàng chục người có bữa ăn no. Bạn cũng được cấp giấy chứng nhận giờ tình nguyện.
           </Text>
-        </View>
+        </Row>
         <Input
           label="Họ và tên"
           value={form.name}
@@ -106,26 +129,53 @@ export default function VolunteerOnboard() {
           placeholder="0905 123 456"
           keyboardType="phone-pad"
         />
-        <Input
-          label="Phương tiện di chuyển"
-          value={form.vehicle}
-          onChangeText={setField('vehicle')}
-          placeholder="Ví dụ: Xe máy, xe đạp"
-          autoCapitalize="sentences"
-        />
-        <Input
-          label="Khu vực có thể hỗ trợ"
-          value={form.area}
-          onChangeText={setField('area')}
-          placeholder="Ví dụ: Hải Châu, Đà Nẵng"
-          autoCapitalize="sentences"
-        />
+        <View style={{ gap: 8 }}>
+          <Text variant="bodySMedium">Khu vực hoạt động</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {AREAS.map((area) => (
+              <Chip key={area} label={area} selected={areas.includes(area)} onPress={() => toggleArea(area)} />
+            ))}
+          </View>
+        </View>
+        <View style={{ gap: 8 }}>
+          <Text variant="bodySMedium">Phương tiện</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {VEHICLES.map((option) => (
+              <Chip
+                key={option}
+                label={option}
+                selected={vehicle === option}
+                onPress={() => {
+                  setVehicle(option);
+                  setFormError(undefined);
+                }}
+              />
+            ))}
+          </View>
+        </View>
+        <View style={{ gap: 8 }}>
+          <Text variant="bodySMedium">Thời gian rảnh</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {AVAILABILITY.map((time) => (
+              <Chip key={time} label={time} selected={availability.includes(time)} onPress={() => toggleAvailability(time)} />
+            ))}
+          </View>
+        </View>
+        <View>
+          <Row gap={10} style={{ alignItems: 'flex-start' }}>
+            <Checkbox
+              checked={commitment}
+              onPress={() => {
+                setCommitment((current) => !current);
+                setFormError(undefined);
+              }}
+            />
+            <Text variant="bodyS" style={{ flex: 1 }}>
+              Tôi cam kết giữ vệ sinh thực phẩm và trao tận tay người nhận.
+            </Text>
+          </Row>
+        </View>
         {formError ? <Text variant="caption" color={colors.error}>{formError}</Text> : null}
-        <Button
-          label="Lưu hồ sơ và tiếp tục"
-          loading={profileMutation.isPending}
-          onPress={submit}
-        />
       </Screen>
     </KeyboardAvoidingView>
   );
