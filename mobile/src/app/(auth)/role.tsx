@@ -1,11 +1,12 @@
 // B-05 Chọn vai trò
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { HeartHandshake, ShoppingBag, Store, LucideIcon } from 'lucide-react-native';
-import { Button, Radio, Screen, Text } from '@/components/ui';
-import { colors } from '@/theme';
+import { Button, Footer, Radio, Screen, Text } from '@/components/ui';
+import { colors, radius } from '@/theme';
 import type { Role } from '@/api/types';
+import { roleFromParam } from '@/utils/flows';
 
 const ROLES: { role: Role; icon: LucideIcon; title: string; desc: string }[] = [
   { role: 'buyer', icon: ShoppingBag, title: 'Người mua', desc: 'Tìm và mua đồ ăn giá tốt gần bạn' },
@@ -17,13 +18,15 @@ function RoleOptionCard({ icon: Icon, title, desc, selected, onPress }: { icon: 
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
+        height: 80,
         padding: 16,
-        minHeight: 80,
-        borderRadius: 16,
+        borderRadius: radius.lg,
         borderWidth: selected ? 1.5 : 1,
         borderColor: selected ? colors.primary500 : colors.border,
         backgroundColor: selected ? colors.primary50 : colors.surface,
@@ -44,17 +47,39 @@ function RoleOptionCard({ icon: Icon, title, desc, selected, onPress }: { icon: 
 }
 
 export default function RolePicker() {
-  const [role, setRole] = useState<Role>('buyer');
+  const { next, role: requestedRole } = useLocalSearchParams<{ next?: string; role?: string }>();
+  const [role, setRole] = useState<Role | null>(() =>
+    roleFromParam(requestedRole) ?? (next === 'register' ? null : 'buyer'),
+  );
+
+  useEffect(() => {
+    setRole(roleFromParam(requestedRole) ?? (next === 'register' ? null : 'buyer'));
+  }, [next, requestedRole]);
+
+  const continueFlow = () => {
+    if (!role) return;
+    if (next === 'register') {
+      router.push({ pathname: '/(auth)/register', params: { role } });
+      return;
+    }
+    router.push({ pathname: '/(auth)/login', params: { role } });
+  };
+
   return (
-    <Screen contentStyle={{ paddingTop: 24, paddingBottom: 16, gap: 12 }}>
+    <Screen
+      contentStyle={{ paddingTop: 24, gap: 12 }}
+      footer={
+        <Footer style={{ paddingTop: 0, paddingBottom: 24 }}>
+          <Button label="Tiếp tục" disabled={!role} onPress={continueFlow} />
+        </Footer>
+      }
+    >
       <Text variant="h1">Bạn là ai?</Text>
       <Text color={colors.textSecondary}>Chọn vai trò để FoodSave phục vụ bạn tốt nhất. Bạn có thể đổi lại trong phần Cài đặt.</Text>
       <View style={{ height: 12 }} />
       {ROLES.map((r) => (
         <RoleOptionCard key={r.role} icon={r.icon} title={r.title} desc={r.desc} selected={role === r.role} onPress={() => setRole(r.role)} />
       ))}
-      <View style={{ flex: 1 }} />
-      <Button label="Tiếp tục" onPress={() => router.push({ pathname: '/(auth)/login', params: { role } })} />
     </Screen>
   );
 }

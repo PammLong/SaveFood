@@ -5,13 +5,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Footer, LinkText, Row, Screen, Text, TopAppBar } from '@/components/ui';
 import { colors, fonts, radius } from '@/theme';
 import { api, errorMessage } from '@/api/client';
-import type { Role } from '@/api/types';
-import { afterSignup } from '@/utils/flows';
+import { useAuth } from '@/context/auth';
+import { afterSignup, roleFromParam } from '@/utils/flows';
 
 const LEN = 6;
 
 export default function Otp() {
-  const { mode = 'register', target = '', role = 'buyer' } = useLocalSearchParams<{ mode?: 'register' | 'reset'; target?: string; role?: Role }>();
+  const { mode = 'register', target = '', role: roleParam } = useLocalSearchParams<{ mode?: 'register' | 'reset'; target?: string; role?: string }>();
+  const { user } = useAuth();
+  const role = roleFromParam(roleParam) ?? roleFromParam(user?.role);
   const [code, setCode] = useState('');
   const [seconds, setSeconds] = useState(45);
   const [loading, setLoading] = useState(false);
@@ -27,7 +29,12 @@ export default function Otp() {
     try {
       await api.post('/auth/verify-otp', { code });
       if (mode === 'reset') router.replace({ pathname: '/(auth)/reset', params: { email: target } });
-      else afterSignup(role);
+      else if (role) afterSignup(role);
+      else {
+        Alert.alert('Không xác định được vai trò', 'Hãy đăng nhập lại để tiếp tục.', [
+          { text: 'Đăng nhập', onPress: () => router.replace('/(auth)/login') },
+        ]);
+      }
     } catch (e) {
       Alert.alert('Mã không hợp lệ', errorMessage(e));
     } finally {

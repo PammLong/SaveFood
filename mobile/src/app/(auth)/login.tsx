@@ -6,6 +6,7 @@ import { Button, Divider, Input, LinkText, Logo, Row, Screen, Text } from '@/com
 import { colors, radius } from '@/theme';
 import { errorMessage } from '@/api/client';
 import { homeFor, useAuth } from '@/context/auth';
+import { roleFromParam } from '@/utils/flows';
 import { isEmail } from '@/utils/format';
 import type { Role } from '@/api/types';
 
@@ -29,7 +30,8 @@ function SocialButton({ label, color, size }: { label: string; color: string; si
 }
 
 export default function Login() {
-  const { role } = useLocalSearchParams<{ role?: Role }>();
+  const { role: roleParam } = useLocalSearchParams<{ role?: string }>();
+  const role = roleFromParam(roleParam);
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -110,7 +112,16 @@ export default function Login() {
           <Text variant="bodyS" color={colors.textSecondary}>
             Chưa có tài khoản?
           </Text>
-          <LinkText onPress={() => router.push({ pathname: '/(auth)/register', params: { role: role ?? 'buyer' } })}>Đăng ký ngay</LinkText>
+          <LinkText
+            onPress={() =>
+              router.push({
+                pathname: '/(auth)/role',
+                params: role ? { next: 'register', role } : { next: 'register' },
+              })
+            }
+          >
+            Đăng ký ngay
+          </LinkText>
         </Row>
       </Screen>
     </KeyboardAvoidingView>

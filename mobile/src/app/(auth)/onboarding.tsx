@@ -1,10 +1,10 @@
 // B-02, B-03, B-04 Onboarding
 import { useRef, useState } from 'react';
-import { FlatList, useWindowDimensions, View } from 'react-native';
+import { Alert, FlatList, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HeartHandshake, Leaf, ShoppingBag, LucideIcon } from 'lucide-react-native';
-import { Button, Illustration, LinkText, PageDots, Screen, Text } from '@/components/ui';
+import { Button, Footer, Illustration, LinkText, PageDots, Screen, Text } from '@/components/ui';
 import { colors } from '@/theme';
 import { ONBOARDED_KEY } from '@/utils/keys';
 
@@ -20,13 +20,29 @@ export default function Onboarding() {
   const list = useRef<FlatList>(null);
 
   const finish = async () => {
-    await AsyncStorage.setItem(ONBOARDED_KEY, '1').catch(() => {});
+    try {
+      await AsyncStorage.setItem(ONBOARDED_KEY, '1');
+    } catch (error) {
+      Alert.alert('Không thể lưu tiến trình', error instanceof Error ? error.message : 'Đã có lỗi xảy ra');
+    }
     router.replace('/(auth)/role');
   };
-  const next = () => (index < SLIDES.length - 1 ? list.current?.scrollToIndex({ index: index + 1 }) : finish());
+  const next = () => (
+    index < SLIDES.length - 1
+      ? list.current?.scrollToIndex({ index: index + 1, animated: true })
+      : finish()
+  );
 
   return (
-    <Screen padded={false}>
+    <Screen
+      padded={false}
+      footer={
+        <Footer style={{ paddingHorizontal: 20, paddingTop: 0, paddingBottom: 24, gap: 24 }}>
+          <PageDots count={SLIDES.length} index={index} />
+          <Button label={index === SLIDES.length - 1 ? 'Bắt đầu ngay' : 'Tiếp tục'} onPress={next} />
+        </Footer>
+      }
+    >
       <View style={{ height: 36, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: 20 }}>
         {index < SLIDES.length - 1 && (
           <LinkText color={colors.textSecondary} onPress={finish}>
@@ -39,11 +55,13 @@ export default function Onboarding() {
         data={SLIDES}
         horizontal
         pagingEnabled
+        style={{ flex: 1 }}
         showsHorizontalScrollIndicator={false}
         keyExtractor={(s) => s.title}
+        getItemLayout={(_, itemIndex) => ({ length: width, offset: width * itemIndex, index: itemIndex })}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item }) => (
-          <View style={{ width, paddingHorizontal: 20, paddingTop: 8, alignItems: 'center', gap: 24 }}>
+          <View style={{ width, paddingHorizontal: 20, paddingTop: 16, alignItems: 'center', gap: 24 }}>
             <Illustration icon={item.icon} size={Math.min(280, width - 110)} />
             <View style={{ gap: 12 }}>
               <Text variant="h1" center>
@@ -56,10 +74,6 @@ export default function Onboarding() {
           </View>
         )}
       />
-      <View style={{ paddingHorizontal: 20, paddingBottom: 16, gap: 24 }}>
-        <PageDots count={SLIDES.length} index={index} />
-        <Button label={index === SLIDES.length - 1 ? 'Bắt đầu ngay' : 'Tiếp tục'} onPress={next} />
-      </View>
     </Screen>
   );
 }
